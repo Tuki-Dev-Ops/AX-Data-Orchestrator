@@ -6,13 +6,14 @@ import { Automation } from './site/Automation'
 import { Connect } from './site/Connect'
 import { Home } from './site/Home'
 import { Integrations } from './site/Integrations'
+import { Login } from './site/Login'
 import { Security } from './site/Security'
 import { Link, SiteShell, type SiteProps } from './site/Shell'
 
 // Public site: one page per path. Keyed by path so each page's scroll reveal starts fresh.
 const PAGES: Record<string, (p: SiteProps) => JSX.Element> = {
   '/': Home, '/services/connect': Connect, '/services/agent': Agent, '/services/automation': Automation,
-  '/integrations': Integrations, '/security': Security,
+  '/integrations': Integrations, '/security': Security, '/login': Login,
 }
 
 export function Landing(props: SiteProps) {

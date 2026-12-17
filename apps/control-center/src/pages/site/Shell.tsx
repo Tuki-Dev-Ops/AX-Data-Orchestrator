@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
-import { Icon, Wordmark, type IconName } from '../../lib/icons'
+import { BRANDS } from '../../lib/brands'
+import { BrandMark, Icon, Wordmark, type IconName } from '../../lib/icons'
 import { navigate } from '../../lib/nav'
 import { btn, Chip } from '../../lib/ui'
 import { LINKS, PRODUCTS, SOON, type Service } from './data'
@@ -195,19 +196,23 @@ export function PageHero({ title, lead, live = true, visual, onStart, signedIn }
   )
 }
 
-/** Feature grid: hairline-topped columns, no cards. The page body when a set of facts is the content. */
+/** Facts as an editorial split: the claim stays pinned on the left while the ruled list of proofs scrolls past. */
 export function Features({ title, lead, items, grey = false }: { title: ReactNode; lead?: string; items: [IconName, string, ReactNode][]; grey?: boolean }) {
   return (
     <section className={grey ? 'bg-grey-50' : undefined}>
-      <div className="mx-auto max-w-[1200px] px-6 py-24 md:py-32">
-        <h2 data-reveal className="max-w-2xl text-[30px] font-bold leading-[1.25] tracking-[-0.03em] md:text-[42px]">{title}</h2>
-        {lead && <p data-reveal style={{ '--i': 1 } as CSSProperties} className="mt-5 max-w-xl text-[17px] leading-[1.75] text-body">{lead}</p>}
-        <dl className={`mt-14 grid gap-x-16 gap-y-12 md:mt-16 md:grid-cols-2 ${items.length > 4 ? 'lg:grid-cols-3' : ''}`}>
+      <div className="mx-auto grid max-w-[1200px] gap-12 px-6 py-24 md:grid-cols-[5fr_7fr] md:gap-16 md:py-32">
+        <div>
+          <h2 data-reveal className="text-[30px] font-bold leading-[1.25] tracking-[-0.03em] text-balance md:sticky md:top-28 md:text-[42px]">{title}</h2>
+          {lead && <p data-reveal style={{ '--i': 1 } as CSSProperties} className="mt-5 max-w-md text-[17px] leading-[1.75] text-body md:sticky md:top-[15.5rem]">{lead}</p>}
+        </div>
+        <dl className="border-b border-grey-200">
           {items.map(([i, t, d], n) => (
-            <div key={t} data-reveal style={{ '--i': n % 3 } as CSSProperties} className="border-t border-grey-200 pt-7">
-              <span className="grid size-11 place-items-center rounded-xl bg-primary-weak text-primary"><Icon name={i} className="size-[22px]" /></span>
-              <dt className="mt-5 text-[19px] font-bold tracking-[-0.02em]">{t}</dt>
-              <dd className="mt-2.5 text-[16px] leading-[1.75] text-body">{d}</dd>
+            <div key={t} data-reveal style={{ '--i': n % 3 } as CSSProperties} className="grid grid-cols-[auto_1fr] gap-x-5 border-t border-grey-200 py-8 md:gap-x-7 md:py-10">
+              <span className={`grid size-11 place-items-center rounded-xl text-primary ${grey ? 'bg-white ring-1 ring-grey-200' : 'bg-primary-weak'}`}><Icon name={i} className="size-[22px]" /></span>
+              <div>
+                <dt className="pt-2 text-[19px] font-bold tracking-[-0.02em] md:text-[21px]">{t}</dt>
+                <dd className="mt-2.5 max-w-[34rem] text-[16px] leading-[1.75] text-body">{d}</dd>
+              </div>
             </div>
           ))}
         </dl>
@@ -237,7 +242,9 @@ export function Steps({ title, items }: { title: ReactNode; items: string[][] })
 export function ServiceTile({ s: [name, how, icon] }: { s: Service }) {
   return (
     <li className="flex h-16 shrink-0 items-center gap-3 rounded-2xl bg-white pl-3 pr-5 ring-1 ring-grey-200">
-      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-weak text-primary"><Icon name={icon} className="size-5" /></span>
+      {icon === 'code'
+        ? <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-weak text-primary"><Icon name={icon} className="size-5" /></span>
+        : <BrandMark name={name} />}
       <span className="min-w-0 leading-tight"><span className="block truncate text-[15px] font-semibold text-ink">{name}</span><span className="text-[13px] text-sub">{how}</span></span>
     </li>
   )
@@ -248,7 +255,11 @@ export function SoonList() {
     <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-5">
       <p className="shrink-0 text-[15px] font-semibold text-sub">곧 열려요</p>
       <ul className="flex flex-wrap gap-2">
-        {SOON.map((s) => <li key={s} className="rounded-lg border border-dashed border-grey-300 px-3 py-1.5 text-[14px] font-medium text-sub">{s}</li>)}
+        {SOON.map((s) => (
+          <li key={s} className={`flex h-10 items-center gap-2 rounded-xl border border-dashed border-grey-300 pr-3 text-[14px] font-medium text-sub ${BRANDS[s] ? 'pl-1.5' : 'pl-3'}`}>
+            {BRANDS[s] && <BrandMark plain name={s} className="size-7 rounded-lg grayscale" />}{s}
+          </li>
+        ))}
       </ul>
     </div>
   )

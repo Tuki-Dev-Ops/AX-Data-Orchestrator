@@ -1,6 +1,6 @@
 import type { User } from 'oidc-client-ts'
 import { useEffect, useState } from 'react'
-import { auth, login } from './lib/auth'
+import { auth } from './lib/auth'
 import { navigate, usePath } from './lib/nav'
 import { ErrorBox } from './lib/ui'
 import { INVITE_KEY } from './pages/AcceptInvite'
@@ -43,7 +43,8 @@ export default function App() {
   }, [])
 
   const inApp = path.startsWith('/app')
-  useEffect(() => { if (inApp && user === null) void login(window.location.pathname) }, [inApp, user])
+  // Signed out in the console: our own Google-only login page, which comes back here afterwards.
+  useEffect(() => { if (inApp && user === null) navigate(`/login?next=${encodeURIComponent(window.location.pathname)}`, true) }, [inApp, user])
 
   if (user === undefined || (inApp && !user)) {
     return <p role="status" className="grid min-h-screen place-items-center text-[15px] text-sub">잠시만 기다려 주세요…</p>
@@ -51,7 +52,7 @@ export default function App() {
   if (!inApp) {
     return (
       <>
-        <Landing signedIn={!!user} onStart={() => (user ? navigate('/app') : void login())} onLogin={() => void login()} />
+        <Landing signedIn={!!user} onStart={() => navigate(user ? '/app' : '/login')} onLogin={() => navigate('/login')} />
         {error ? <div className="fixed bottom-6 left-1/2 w-[min(420px,calc(100vw-32px))] -translate-x-1/2"><ErrorBox error={error} /></div> : null}
       </>
     )

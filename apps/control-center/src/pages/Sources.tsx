@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type AuthType, type Connection, type Preset, type Role, type TestResult } from '../lib/api'
 import { Dialog } from '../lib/dialog'
-import { Icon } from '../lib/icons'
+import { BRANDS } from '../lib/brands'
+import { BrandMark, Icon } from '../lib/icons'
 import { ago, RESULT_TEXT, STATE } from '../lib/labels'
 import { Avatar, btn, Card, Chip, ErrorBox, Field, input, PageTitle, select } from '../lib/ui'
 
@@ -64,7 +65,7 @@ export function Sources({ tenant, role }: { tenant: string; role: Role }) {
                 <li key={c.id} className="rounded-[18px] transition-colors hover:bg-grey-50">
                   <button className="flex w-full items-center gap-4 px-4 py-4 text-left" aria-expanded={expanded}
                     onClick={() => setOpen(expanded ? null : c.id)}>
-                    <Avatar text={presetName(c.preset)} />
+                    <Mark name={presetName(c.preset)} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[17px] font-semibold">{c.name}</span>
                       <span className="block truncate text-[14px] text-sub">
@@ -197,7 +198,7 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
               <p className="px-3 pb-1 text-[13px] font-semibold text-sub">{g}</p>
               {presets.filter((p) => p.category === g).map((p) => (
                 <button key={p.key} onClick={() => pick(p)} className="flex w-full items-center gap-3.5 rounded-2xl px-3 py-3 text-left hover:bg-grey-50">
-                  <Avatar text={p.name} /><span className="flex-1 text-[16px] font-semibold">{p.name}</span>
+                  <Mark name={p.name} /><span className="flex-1 text-[16px] font-semibold">{p.name}</span>
                   <Icon name="chevron" className="size-5 text-grey-400" />
                 </button>
               ))}
@@ -327,4 +328,9 @@ function RotateDialog({ conn, tenant, onClose, onDone }: { conn: Connection | nu
       )}
     </Dialog>
   )
+}
+
+// The service's real logo where we have one (lib/brands.ts), otherwise the plain initial.
+function Mark({ name }: { name: string }) {
+  return BRANDS[name] ? <BrandMark name={name} /> : <Avatar text={name} />
 }

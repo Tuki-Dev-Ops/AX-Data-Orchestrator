@@ -539,3 +539,14 @@
   - 가짜 서버: 무응답 → TIMEOUT, HTTP 응답 → UNEXPECTED, SCRAM 없는 ok → UNEXPECTED, 위조한 서버 서명 → UNEXPECTED, 반복 1억 → 거절.
   - 단위: SRV 상위 도메인 규칙, SASLprep(RFC 4013 예), BSON 왕복, 무작위 바이트 300건(hypothesis)에서 정해진 예외로만 실패.
 - 미검증: Atlas·FerretDB 실제 호출(계정 없음), 실제 SRV 조회, TLS 성공 경로(dbprobe._dial은 Redis TLS 테스트로 검증), 콘솔 폼의 브라우저 E2E.
+
+## (9-9) 2026-12-17 서비스 로고 · 페이지 디자인 · Google 전용 로그인 페이지
+- 로고: Simple Icons 16.41.0(CC0 데이터)에서 필요한 25개 경로만 src/lib/brands.ts로 옮겼다(새 의존성 없음). 상표는 각 소유자의 것이고, "연결된다"는 표시로만 쓴다.
+  - Simple Icons에 없는 브랜드는 기억으로 다시 그리지 않고 중립 이니셜 타일로 둔다: AWS(S3), Oracle, OpenAI, Slack, Microsoft(SQL Server), Valkey, Aiven, YugabyteDB, Tigris, Storj, Firecrawl, Bright Data. 공식 로고를 쓰려면 각 브랜드 가이드에서 받은 파일과 사용 조건을 확인해야 한다.
+  - 흰 바탕 대비가 3:1 미만인 색(Neon, Supabase, Cloudflare, Upstash, ClickHouse)은 짙은 타일 위에 둔다.
+  - 적용: 사이트 서비스 타일(홈 마키, 연결 서비스), Connect 방식별 서비스 칩, 곧 열려요 목록(회색조), 콘솔의 연결 목록과 서비스 선택 목록.
+- 페이지: 공통 Features를 같은 크기 카드 격자에서 "왼쪽 고정 제목 + 오른쪽 줄 목록"으로 바꿨다. Connect·Agent·Automation·Security에 함께 적용되고, 7개 방식의 외톨이 카드도 사라졌다.
+- 로그인: /login 페이지(왼쪽 브랜드 패널, 오른쪽 "Google로 계속하기" 하나). 헤더의 로그인·무료로 시작하기, 로그인 없이 /app 진입은 모두 이 페이지로 온다. next는 /app 경로만 허용한다(열린 리디렉트 방지).
+  - 서버 쪽 정책은 그대로다(ADR-0008, keycloak-sync): 운영은 Google만, 개발에서 Google 키가 없을 때만 Keycloak 비밀번호 폼이 보인다.
+- 검증: tsc·vite build 통과, oxlint 경고 4건(기존). 브라우저 확인: /login 1440·390, Connect 전체 화면.
+- 미검증: 실제 Google 로그인(GOOGLE_CLIENT_ID/SECRET 없음 → SKIPPED).
