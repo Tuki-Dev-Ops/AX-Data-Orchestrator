@@ -9,7 +9,7 @@ rand() { openssl rand -base64 "$1" | tr -d '/+=\n' | head -c "$2"; }
 if [[ -f .env && "${1:-}" != "--force" ]]; then
   # Existing env: only add keys introduced later (no rotation). --force regenerates and rotates everything.
   added=0
-  for k in PG_MIGRATOR_PASSWORD PG_SYSTEM_PASSWORD KEYCLOAK_DB_PASSWORD KEYCLOAK_ADMIN_PASSWORD KEYCLOAK_DEV_TEST_CLIENT_SECRET MYSQL_FIXTURE_PASSWORD MYSQL_FIXTURE_ROOT_PASSWORD CLICKHOUSE_FIXTURE_PASSWORD; do
+  for k in PG_MIGRATOR_PASSWORD PG_SYSTEM_PASSWORD KEYCLOAK_DB_PASSWORD KEYCLOAK_ADMIN_PASSWORD KEYCLOAK_DEV_TEST_CLIENT_SECRET MYSQL_FIXTURE_PASSWORD MYSQL_FIXTURE_ROOT_PASSWORD CLICKHOUSE_FIXTURE_PASSWORD MONGO_FIXTURE_PASSWORD; do
     grep -q "^$k=" .env || { echo "$k=$(rand 32 32)" >> .env; added=$((added+1)); }
   done
   echo ".env exists: added $added missing key(s); use --force to rotate every local password"
@@ -31,6 +31,7 @@ GRAFANA_ADMIN_PASSWORD=$(rand 24 20)
 MYSQL_FIXTURE_PASSWORD=$(rand 32 32)
 MYSQL_FIXTURE_ROOT_PASSWORD=$(rand 32 32)
 CLICKHOUSE_FIXTURE_PASSWORD=$(rand 32 32)
+MONGO_FIXTURE_PASSWORD=$(rand 32 32)
 VAULT_KEK_DEV="dev-k1:$(openssl rand -base64 32)"
 
 umask 077
@@ -71,6 +72,8 @@ MYSQL_FIXTURE_PASSWORD=${MYSQL_FIXTURE_PASSWORD}
 MYSQL_FIXTURE_ROOT_PASSWORD=${MYSQL_FIXTURE_ROOT_PASSWORD}
 CLICKHOUSE_FIXTURE_PORT=18123
 CLICKHOUSE_FIXTURE_PASSWORD=${CLICKHOUSE_FIXTURE_PASSWORD}
+MONGO_FIXTURE_PORT=27018
+MONGO_FIXTURE_PASSWORD=${MONGO_FIXTURE_PASSWORD}
 
 # Identity (Keycloak realm "udcp"). Dev test client is for automated tests only and never exists in production realms.
 KEYCLOAK_PORT=18080

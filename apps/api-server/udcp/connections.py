@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from . import dbprobe, egress, s3probe, vault
+from . import dbprobe, egress, mongoprobe, s3probe, vault
 from .audit import record, require_role
 from .auth import Principal, TenantCtx, principal, tenant
 from .config import APP_ENV
@@ -41,8 +41,8 @@ SENSITIVE = ("authorization", "cookie", "proxy-authorization", "x-api-key", "api
 FORBIDDEN = {"host", "content-length", "transfer-encoding", "connection", "te", "upgrade", "trailer", "expect",
              "keep-alive", "proxy-connection"}
 # Changing any of these sends the stored secret somewhere else, so the secret must be entered again (S1).
-SECRET_BOUND = ("endpoint", "header_name", "host", "port", "sslmode", "ca_pem")
-DB_PORTS = {"postgres": 5432, "mysql": 3306, "redis": 6379, "clickhouse": 8443}
+SECRET_BOUND = ("endpoint", "header_name", "host", "port", "sslmode", "ca_pem", "srv")
+DB_PORTS = {"postgres": 5432, "mysql": 3306, "redis": 6379, "clickhouse": 8443, "mongodb": 27017}
 
 
 class Config(BaseModel):
@@ -57,6 +57,7 @@ class Config(BaseModel):
     bucket: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
     region: str | None = Field(default=None, pattern=r"^[a-z0-9-]{2,30}$")
     ca_pem: str | None = Field(default=None, max_length=6000)  # a private CA for DB TLS (public data, not a secret)
+    srv: bool | None = None  # MongoDB mongodb+srv: host is the SRV name, the port comes from DNS
 
 
 class SecretIn(BaseModel):
@@ -116,17 +117,23 @@ def _config(preset: dict, auth_type: str, c: Config) -> dict:
         mysql = kind == "mysql"
         if not c.host or (kind in ("postgres", "mysql") and not c.database):
             raise UdcpError("VAL.INVALID_INPUT", "host and database are required")
-        if c.endpoint or c.test_path or c.header_name or c.headers or c.bucket or c.region or (kind == "redis" and c.database):
+        if c.endpoint or c.test_path or c.header_name or c.headers or c.bucket or c.region or (kind == "redis" and c.database) \
+                or (kind != "mongodb" and c.srv):
             raise UdcpError("VAL.INVALID_INPUT", "database connections take host, port, database and sslmode only")
         sslmode = c.sslmode or d.get("sslmode") or "verify-full"
         if kind != "postgres" and sslmode not in dbprobe.TLS_ONLY_SSLMODES:
             raise UdcpError("VAL.INVALID_INPUT", "MySQL supports sslmode verify-full or disable" if mysql
                             else "this service supports sslmode verify-full or disable")
-        if d.get("port") == 0 and not c.port:  # services such as Aiven give every database its own port
+        srv = bool(c.srv if c.srv is not None else d.get("srv"))
+        if srv and (c.port or c.host.count(".") < 2):  # the SRV spec needs a name with a parent domain
+            raise UdcpError("VAL.INVALID_INPUT", "an SRV address takes a cluster host name and no port")
+        if d.get("port") == 0 and not c.port and not srv:  # services such as Aiven give every database its own port
             raise UdcpError("VAL.INVALID_INPUT", "port is required for this service")
         port = c.port or d.get("port") or DB_PORTS[kind]
         out = {"host": c.host.lower(), "port": port, "sslmode": sslmode}
-        if kind != "redis":
+        if kind == "mongodb":  # database is the authentication database here
+            out |= {"database": c.database or "admin", "srv": srv}
+        elif kind != "redis":
             out["database"] = c.database or "default"  # only ClickHouse can get here without one
         if c.ca_pem and kind == "clickhouse":  # HTTPS through the shared egress client trusts the system roots only
             raise UdcpError("VAL.INVALID_INPUT", "ClickHouse connections use the system CA list")
@@ -393,9 +400,10 @@ def test(cid: uuid.UUID, request: Request, ctx: TenantCtx = Depends(tenant)):
     preset = PRESETS[conn["preset"]]
     started, status, body, exc = time.monotonic(), None, b"", None
     kind = preset.get("kind")
-    if kind in ("postgres", "mysql", "redis"):
+    if kind in ("postgres", "mysql", "redis", "mongodb"):
         probe, verdict = {"postgres": (dbprobe.probe, dbprobe.classify), "mysql": (dbprobe.probe_mysql, dbprobe.classify_mysql),
-                          "redis": (dbprobe.probe_redis, dbprobe.classify_redis)}[kind]
+                          "redis": (dbprobe.probe_redis, dbprobe.classify_redis),
+                          "mongodb": (mongoprobe.probe, mongoprobe.classify)}[kind]
         try:
             probe(conn["config"], secret)
         except Exception as e:  # classified below; message never returned (may contain hostnames/IPs)

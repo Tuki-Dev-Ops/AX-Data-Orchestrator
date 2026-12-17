@@ -11,6 +11,7 @@ import ssl
 import tempfile
 import threading
 import time
+from contextlib import contextmanager
 from urllib.parse import urlencode
 
 import psycopg
@@ -223,10 +224,11 @@ def _reply_line(sock, deadline: float) -> bytes:
     return bytes(buf[:-2])
 
 
-def probe_redis(cfg: dict, secret: dict) -> None:
-    deadline = time.monotonic() + REDIS_DEADLINE  # from before DNS, so the whole test is bounded
-    ip = egress.pin(cfg["host"], cfg["port"], plain=cfg["sslmode"] == "disable")
-    raw = socket.create_connection((ip, cfg["port"]), timeout=max(0.1, min(5.0, deadline - time.monotonic())))
+@contextmanager
+def _dial(host: str, port: int, cfg: dict, deadline: float):
+    """Our own socket to the pinned IP, TLS-verified unless sslmode=disable, cut by a timer at the deadline."""
+    ip = egress.pin(host, port, plain=cfg["sslmode"] == "disable")
+    raw = socket.create_connection((ip, port), timeout=max(0.1, min(5.0, deadline - time.monotonic())))
     sock, killer, timer = raw, None, None
     try:
         killer = raw.dup()  # the TLS socket takes over raw's fd; the timer needs its own handle to cut a slow handshake
@@ -234,19 +236,12 @@ def probe_redis(cfg: dict, secret: dict) -> None:
         timer.start()
         if cfg["sslmode"] != "disable":
             try:
-                sock = ssl.create_default_context(cadata=cfg.get("ca_pem")).wrap_socket(raw, server_hostname=cfg["host"])
+                sock = ssl.create_default_context(cadata=cfg.get("ca_pem")).wrap_socket(raw, server_hostname=host)
             except ssl.SSLError:
                 raise
             except OSError as e:  # a plaintext server drops the ClientHello: that is a TLS failure, not a reset
                 raise ssl.SSLError("handshake failed") from e
-        sock.sendall(_resp("AUTH", secret.get("username") or "default", secret["password"]))
-        line = _reply_line(sock, deadline)
-        if line != b"+OK":  # a server without auth answers an error here: the credentials were not checked (rule 1)
-            raise RedisReply(line)
-        sock.sendall(_resp("PING"))
-        line = _reply_line(sock, deadline)
-        if line != b"+PONG":
-            raise RedisReply(line)
+        yield sock
     except (OSError, ssl.SSLError):
         if time.monotonic() >= deadline:  # the deadline timer cut the socket: report it as the timeout it is
             raise TimeoutError from None
@@ -257,6 +252,19 @@ def probe_redis(cfg: dict, secret: dict) -> None:
         sock.close()
         if killer:
             killer.close()
+
+
+def probe_redis(cfg: dict, secret: dict) -> None:
+    deadline = time.monotonic() + REDIS_DEADLINE  # from before DNS, so the whole test is bounded
+    with _dial(cfg["host"], cfg["port"], cfg, deadline) as sock:
+        sock.sendall(_resp("AUTH", secret.get("username") or "default", secret["password"]))
+        line = _reply_line(sock, deadline)
+        if line != b"+OK":  # a server without auth answers an error here: the credentials were not checked (rule 1)
+            raise RedisReply(line)
+        sock.sendall(_resp("PING"))
+        line = _reply_line(sock, deadline)
+        if line != b"+PONG":
+            raise RedisReply(line)
 
 
 def _shutdown(s: socket.socket) -> None:

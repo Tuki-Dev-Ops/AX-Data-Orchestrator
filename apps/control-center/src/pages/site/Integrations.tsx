@@ -1,10 +1,10 @@
 import type { CSSProperties } from 'react'
 import { Icon } from '../../lib/icons'
-import { AI, CLICKHOUSE, MYSQL, PG, REDIS, S3, TOTAL, WORK, type Service } from './data'
+import { AI, CLICKHOUSE, MONGO, MYSQL, PG, REDIS, S3, TOTAL, WORK, type Service } from './data'
 import { CtaBand, ServiceTile, SiteShell, SoonList, type SiteProps } from './Shell'
 
 const GROUPS: [string, Service[]][] = [
-  ['데이터베이스', [...PG.map((n): Service => [n, 'PostgreSQL 방식', 'db']), ...MYSQL.map((n): Service => [n, 'MySQL 방식', 'db']), ...REDIS.map((n): Service => [n, 'Redis 방식', 'db']), ...CLICKHOUSE.map((n): Service => [n, 'ClickHouse HTTP', 'db'])]],
+  ['데이터베이스', [...PG.map((n): Service => [n, 'PostgreSQL 방식', 'db']), ...MYSQL.map((n): Service => [n, 'MySQL 방식', 'db']), ...MONGO.map((n): Service => [n, 'MongoDB 방식', 'db']), ...REDIS.map((n): Service => [n, 'Redis 방식', 'db']), ...CLICKHOUSE.map((n): Service => [n, 'ClickHouse HTTP', 'db'])]],
   ['파일 저장소', S3.map((n): Service => [n, 'S3 호환 저장소', 'box'])],
   ['AI', AI.map((n): Service => [n, 'AI API', 'spark'])],
   ['업무 · 개발 · 수집', [['REST API 직접 입력', '어떤 REST API든', 'code'], ...WORK.map((n): Service => [n, 'REST API', 'plug'])]],
@@ -18,7 +18,7 @@ export function Integrations(p: SiteProps) {
         <div className="relative mx-auto max-w-[1200px] px-6 py-20 text-center md:py-28">
           <h1 data-reveal className="mx-auto max-w-3xl text-[38px] font-bold leading-[1.18] tracking-[-0.04em] text-balance md:text-[60px]">지금 바로 연결되는<br />{TOTAL}개 서비스</h1>
           <p data-reveal style={{ '--i': 1 } as CSSProperties} className="mx-auto mt-6 max-w-[38rem] text-[17px] leading-[1.75] text-body md:text-[19px]">
-            PostgreSQL·MySQL·Redis·ClickHouse·S3·REST 연결 방식은 실제 서버로 검증했고, 서비스마다 주소와 보안 설정의 기본값을 채워 두었어요. 같은 방식을 쓰는 다른 서비스도 그대로 연결돼요.
+            PostgreSQL·MySQL·MongoDB·Redis·ClickHouse·S3·REST 연결 방식은 실제 서버로 검증했고, 서비스마다 주소와 보안 설정의 기본값을 채워 두었어요. 같은 방식을 쓰는 다른 서비스도 그대로 연결돼요.
           </p>
           <ul data-reveal style={{ '--i': 2 } as CSSProperties} className="mt-10 flex flex-wrap justify-center gap-2">
             {GROUPS.map(([g, list]) => <li key={g}><a href={`#${g}`} className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-4 text-[14px] font-semibold text-body ring-1 ring-grey-200 transition-colors hover:text-ink hover:ring-grey-300">{g}<span className="text-sub tabular-nums">{list.length}</span></a></li>)}

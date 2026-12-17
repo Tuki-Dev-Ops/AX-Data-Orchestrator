@@ -65,13 +65,32 @@ def resolve(url: str) -> tuple[str, str, int, str]:
     return u.scheme, host, port, pin(host, port, plain=u.scheme == "http")
 
 
+DNS_TIMEOUT = 5.0
+
+
+def _lookup(host: str, port: int):
+    try:
+        return socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError as e:
+        return e
+
+
 def pin(host: str, port: int, *, plain: bool) -> str:
     """Resolve host once and return the IP to connect to. Unencrypted (plain) traffic and non-global
     addresses are only allowed for allowlisted host:port. Raises Blocked or socket.gaierror."""
     allowed = f"{host.lower()}:{port}" in allowlist()
     if plain and not allowed:
         raise Blocked("unencrypted connections are only allowed for allowlisted internal hosts")
-    infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    # getaddrinfo ignores our deadlines and a hostile name server can answer slowly: wait at most DNS_TIMEOUT for it
+    box: list = []
+    t = threading.Thread(target=lambda: box.append(_lookup(host, port)), daemon=True)
+    t.start()
+    t.join(DNS_TIMEOUT)
+    if not box:
+        raise socket.gaierror("DNS lookup timed out")
+    if isinstance(box[0], BaseException):
+        raise box[0]
+    infos = box[0]
     ips = [ipaddress.ip_address(i[4][0].split("%")[0]) for i in infos]
     if not allowed and (not ips or not all(_global(ip) for ip in ips)):
         raise Blocked("destination resolves to a private, loopback, link-local or reserved address")

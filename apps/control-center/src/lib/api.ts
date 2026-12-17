@@ -29,8 +29,8 @@ export type Connection = {
 export type AuthType = 'api_key' | 'bearer' | 'basic' | 'none'
 export type Preset = {
   key: string; name: string; category: string; auth: AuthType[]; key_label: string; key_placeholder: string
-  docs_url: string | null; custom: boolean; kind: 'http' | 'postgres' | 'mysql' | 's3' | 'redis' | 'clickhouse'; user_label?: string | null
-  defaults?: { port?: number; sslmode?: string; endpoint?: string | null; region?: string } | null
+  docs_url: string | null; custom: boolean; kind: 'http' | 'postgres' | 'mysql' | 's3' | 'redis' | 'clickhouse' | 'mongodb'; user_label?: string | null
+  defaults?: { port?: number; sslmode?: string; endpoint?: string | null; region?: string; srv?: boolean } | null
   hints?: { host?: string; user?: string; endpoint?: string } | null; note?: string | null
 }
 export type AuditPage = { chain_intact: boolean; first_broken_seq: number | null; events: AuditEvent[] }

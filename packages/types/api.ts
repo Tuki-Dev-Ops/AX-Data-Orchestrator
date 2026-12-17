@@ -315,6 +315,8 @@ export interface components {
             region?: string | null;
             /** Ca Pem */
             ca_pem?: string | null;
+            /** Srv */
+            srv?: boolean | null;
         };
         /** ConnectionIn */
         ConnectionIn: {

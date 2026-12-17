@@ -50,7 +50,7 @@ export function Sources({ tenant, role }: { tenant: string; role: Role }) {
       {list && list.length === 0 ? (
         <Card className="py-16 text-center">
           <p className="text-[19px] font-bold">아직 연결한 데이터가 없어요</p>
-          <p className="mt-2 text-[15px] text-sub">API, PostgreSQL·MySQL·Redis·ClickHouse, S3 호환 저장소를 연결하면 한곳에 모아 원하는 표로 가공할 수 있어요.</p>
+          <p className="mt-2 text-[15px] text-sub">API, PostgreSQL·MySQL·MongoDB·Redis·ClickHouse, S3 호환 저장소를 연결하면 한곳에 모아 원하는 표로 가공할 수 있어요.</p>
           {canEdit && <button className={`${btn('primary', 'lg')} mt-8`} onClick={() => setAdding(true)}>첫 데이터 연결하기</button>}
         </Card>
       ) : (
@@ -149,7 +149,7 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
   const [auth, setAuth] = useState<AuthType>('bearer')
   const [secret, setSecret] = useState<Secret>({})
   const [cfg, setCfg] = useState({ endpoint: '', test_path: '/', header_name: 'X-API-Key' })
-  const [db, setDb] = useState({ host: '', port: '5432', database: '', sslmode: 'verify-full', ca_pem: '' })
+  const [db, setDb] = useState({ host: '', port: '5432', database: '', sslmode: 'verify-full', ca_pem: '', srv: false })
   const [s3, setS3] = useState({ endpoint: '', bucket: '', region: 'ap-northeast-2' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -158,7 +158,7 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
   function pick(p: Preset) {
     const d = p.defaults ?? {}
     setPreset(p); setName(p.name); setAuth(p.auth[0]); setSecret({})
-    setDb({ host: '', port: d.port ? String(d.port) : '', database: '', sslmode: d.sslmode ?? 'verify-full', ca_pem: '' })
+    setDb({ host: '', port: d.port ? String(d.port) : '', database: '', sslmode: d.sslmode ?? 'verify-full', ca_pem: '', srv: !!d.srv })
     setS3({ endpoint: d.endpoint ?? '', bucket: '', region: d.region ?? 'us-east-1' })
   }
 
@@ -171,7 +171,7 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
       const config = preset.kind === 's3'
         ? { bucket: s3.bucket, region: s3.region, ...(s3.endpoint ? { endpoint: s3.endpoint } : {}) }
         : preset.kind !== 'http'
-        ? { host: db.host, port: Number(db.port), sslmode: db.sslmode, ...(preset.kind !== 'redis' && db.database ? { database: db.database } : {}), ...(db.ca_pem.trim() ? { ca_pem: db.ca_pem } : {}) }
+        ? { host: db.host, ...(db.srv ? {} : { port: Number(db.port) }), sslmode: db.sslmode, ...(preset.kind === 'mongodb' ? { srv: db.srv } : {}), ...(preset.kind !== 'redis' && db.database ? { database: db.database } : {}), ...(db.ca_pem.trim() ? { ca_pem: db.ca_pem } : {}) }
         : preset.custom
           ? { endpoint: cfg.endpoint, test_path: cfg.test_path, ...(auth === 'api_key' ? { header_name: cfg.header_name } : {}) }
           : {}
@@ -243,24 +243,33 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
               </Field>
             </>
           )}
-          {['postgres', 'mysql', 'redis', 'clickhouse'].includes(preset.kind) && (
+          {['postgres', 'mysql', 'redis', 'clickhouse', 'mongodb'].includes(preset.kind) && (
             <>
-              <div className="grid grid-cols-[1fr_7rem] gap-3">
-                <Field label="호스트" hint="데이터베이스 서버 주소예요.">
+              {preset.kind === 'mongodb' && (
+                <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-grey-50 px-4 py-3 text-[15px] text-body">
+                  <input type="checkbox" className="size-5 accent-[var(--color-primary)]" checked={db.srv} onChange={(e) => setDb({ ...db, srv: e.target.checked })} />
+                  <span><span className="font-semibold">mongodb+srv 주소</span> · 클러스터 주소만 넣으면 DNS로 서버와 포트를 찾아요.</span>
+                </label>
+              )}
+              <div className={db.srv ? 'grid' : 'grid grid-cols-[1fr_7rem] gap-3'}>
+                <Field label="호스트" hint={db.srv ? '예: cluster0.xxxxx.mongodb.net' : '데이터베이스 서버 주소예요.'}>
                   <input className={input} placeholder={preset.hints?.host || 'db.example.com'} value={db.host} spellCheck={false}
                     onChange={(e) => setDb({ ...db, host: e.target.value })} required pattern="^[A-Za-z0-9](?:[A-Za-z0-9.\-]*[A-Za-z0-9])?$" />
                 </Field>
-                <Field label="포트">
-                  <input className={input} inputMode="numeric" value={db.port} onChange={(e) => setDb({ ...db, port: e.target.value })} required pattern="^[0-9]{1,5}$" />
-                </Field>
+                {!db.srv && (
+                  <Field label="포트">
+                    <input className={input} inputMode="numeric" value={db.port} onChange={(e) => setDb({ ...db, port: e.target.value })} required pattern="^[0-9]{1,5}$" />
+                  </Field>
+                )}
               </div>
               {preset.kind !== 'redis' && (
-                <Field label={preset.kind === 'clickhouse' ? '데이터베이스 이름 (선택)' : '데이터베이스 이름'} hint={preset.kind === 'clickhouse' ? '비워 두면 default 데이터베이스로 확인해요.' : undefined}>
-                  <input className={input} value={db.database} spellCheck={false} placeholder={preset.kind === 'clickhouse' ? 'default' : undefined}
-                    onChange={(e) => setDb({ ...db, database: e.target.value })} required={preset.kind !== 'clickhouse'} maxLength={63} />
+                <Field label={preset.kind === 'mongodb' ? '인증 데이터베이스 (선택)' : preset.kind === 'clickhouse' ? '데이터베이스 이름 (선택)' : '데이터베이스 이름'}
+                  hint={preset.kind === 'mongodb' ? '사용자를 만든 데이터베이스예요. 비워 두면 admin으로 확인해요.' : preset.kind === 'clickhouse' ? '비워 두면 default 데이터베이스로 확인해요.' : undefined}>
+                  <input className={input} value={db.database} spellCheck={false} placeholder={preset.kind === 'mongodb' ? 'admin' : preset.kind === 'clickhouse' ? 'default' : undefined}
+                    onChange={(e) => setDb({ ...db, database: e.target.value })} required={!['clickhouse', 'mongodb'].includes(preset.kind)} maxLength={63} />
                 </Field>
               )}
-              <Field label="보안 연결" hint={preset.kind === 'redis' ? '로그인과 PING만 보내고, 데이터는 읽거나 바꾸지 않아요.' : preset.kind === 'clickhouse' ? 'SELECT 1만 보내고, 데이터는 읽거나 바꾸지 않아요.' : '읽기 전용으로 로그인만 확인하고, 데이터는 바꾸지 않아요.'}>
+              <Field label="보안 연결" hint={preset.kind === 'redis' || preset.kind === 'mongodb' ? '로그인과 ping만 보내고, 데이터는 읽거나 바꾸지 않아요.' : preset.kind === 'clickhouse' ? 'SELECT 1만 보내고, 데이터는 읽거나 바꾸지 않아요.' : '읽기 전용으로 로그인만 확인하고, 데이터는 바꾸지 않아요.'}>
                 <select className={`${select} h-14 rounded-2xl text-[17px]`} value={db.sslmode} onChange={(e) => setDb({ ...db, sslmode: e.target.value })}>
                   <option value="verify-full">인증서까지 확인 (권장)</option>
                   {preset.kind === 'postgres' && <option value="require">암호화만</option>}

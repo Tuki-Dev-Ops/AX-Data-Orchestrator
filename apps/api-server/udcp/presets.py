@@ -1,5 +1,5 @@
 """Provider presets: HTTP APIs checked with one authenticated GET (2a), and kind="postgres"/"mysql" checked by logging in, kind="s3" by one signed list request, kind="redis" by AUTH+PING,
-kind="clickhouse" by SELECT 1 over HTTPS (2b).
+kind="clickhouse" by SELECT 1 over HTTPS, kind="mongodb" by SCRAM-SHA-256 login + ping (2b).
 
 Presets hold no credentials. Endpoints and test paths follow each provider's public API docs (docs_url).
 Header names that carry credentials are fixed here, never taken from user config (S7).
@@ -42,9 +42,10 @@ PRESETS: dict[str, dict] = {
 # ---- protocol families (ADR-0011): one connector per wire protocol, one preset per service --------------------------
 # defaults pre-fill the form and fill gaps on save; hints are input examples only. Notes are shown under the form.
 def _db(kind: str, name: str, docs: str, port: int, sslmode: str = "verify-full", host: str = "", note: str = "",
-        user: str = "") -> dict:
+        user: str = "", srv: bool = False) -> dict:
     return dict(name=name, category="데이터베이스", kind=kind, endpoint=None, test_path=None, auth=["basic"],
-                key_label="비밀번호", key_placeholder="", docs_url=docs, defaults={"port": port, "sslmode": sslmode},
+                key_label="비밀번호", key_placeholder="", docs_url=docs,
+                defaults={"port": port, "sslmode": sslmode} | ({"srv": True} if srv else {}),
                 hints={"host": host, "user": user}, note=note)
 
 
@@ -56,6 +57,14 @@ def _s3(name: str, docs: str, endpoint: str | None = None, region: str = "us-eas
 
 
 PRESETS |= {
+    # MongoDB wire protocol: SCRAM-SHA-256 login + ping over OP_MSG on our own pinned socket
+    "mongodb": _db("mongodb", "MongoDB", "https://www.mongodb.com/docs/manual/core/security-scram/", 27017,
+                   host="mongo.example.com"),
+    "mongodb_atlas": _db("mongodb", "MongoDB Atlas", "https://www.mongodb.com/docs/atlas/connect-to-database-deployment/",
+                         27017, host="cluster0.xxxxx.mongodb.net", srv=True,
+                         note="Atlas의 mongodb+srv:// 주소에서 @ 뒤의 클러스터 주소만 넣으세요. Network Access에 이 서버의 IP를 허용해야 해요."),
+    "ferretdb": _db("mongodb", "FerretDB", "https://docs.ferretdb.io/security/authentication/", 27017,
+                    host="ferretdb.example.com"),
     # Redis protocol (RESP): AUTH + PING over our own pinned socket
     "redis": _db("redis", "Redis", "https://redis.io/docs/latest/operate/oss_and_stack/management/security/acl/", 6379,
                  host="redis.example.com", user="default"),

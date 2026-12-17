@@ -518,3 +518,24 @@
   - 오작동 서버: 응답 없음 → TIMEOUT, 끝없는 줄 → 상한, HTTP 응답 → UNEXPECTED.
   - 실제 ClickHouse: CONNECTED, AUTH_FAILED, 없는 DB → VAL.INVALID_CONFIG.
 - 미검증: Upstash, Aiven, ClickHouse Cloud 실제 호출(계정 없음). 콘솔 폼의 브라우저 E2E.
+
+## (9-8) 2026-12-17 2b-6b MongoDB 연결
+- MongoDB 계열(kind=mongodb): MongoDB, MongoDB Atlas, FerretDB.
+  - pymongo는 접속 주소를 스스로 정해(IP 고정·SNI 분리 불가) egress 규칙을 지킬 수 없다. 그래서 필요한 명령 세 개(saslStart, saslContinue, ping)만 OP_MSG로 직접 만든다(udcp/mongoprobe.py).
+  - BSON은 보내는 데 필요한 타입만 쓰고, 응답 읽기는 길이·깊이(8)·메시지 64KB 상한으로 막았다.
+  - 인증은 SCRAM-SHA-256이다. 서버 서명(v=)이 맞아야만 CONNECTED다. 비밀번호를 모르는 서버는 통과할 수 없다(규칙 1). 반복 횟수는 4096–100000으로 제한해 CPU 폭탄을 막는다. 비ASCII 비밀번호는 SASLprep을 거친다(bidi 규칙은 미적용, 코드에 shortcut 표기).
+  - 소켓·TLS·데드라인은 Redis와 같은 dbprobe._dial을 쓴다(이번에 Redis 프로브에서 공통으로 뽑았다).
+  - mongodb+srv(Atlas): `srv` 설정이면 `_mongodb._tcp.<host>` SRV를 조회한다. 대상은 조회한 이름의 상위 도메인 아래여야 한다(SRV 규격의 하이재킹 방지). 그 대상을 egress.pin으로 고정한다. srv는 SECRET_BOUND에 넣었다.
+  - database는 인증 데이터베이스다(기본 admin). 결과 코드: 18/11 → AUTH_FAILED, Atlas 8000 bad auth → AUTH_FAILED, 13 → PERMISSION_DENIED, 334(SHA-1 전용 사용자) → VAL.INVALID_CONFIG.
+- 픽스처: mongo:8.0(공식 이미지, fixtures 프로필, tmpfs, 포트 27018). MONGO_FIXTURE_PASSWORD는 make env가 만든다.
+- dnspython을 명시 의존성으로 올렸다. email-validator가 이미 끌어오던 것이라 새 패키지는 없다.
+- 콘솔 폼: MongoDB 종류, mongodb+srv 토글(켜면 포트 칸이 숨는다), 인증 데이터베이스(선택). 사이트 Connect·연결 서비스 페이지에 MongoDB 방식을 추가하고 '곧 지원'에서 뺐다.
+- 보안 리뷰(ecc:security-reviewer): Critical/High 없음. 거짓 CONNECTED 경로도 없음.
+  - 반영 M1: getaddrinfo가 데드라인을 무시했다. egress.pin이 DNS를 별도 스레드로 돌리고 최대 5초(DNS_TIMEOUT)만 기다리게 했다. 모든 DB 프로브와 REST에 적용된다.
+  - 반영 L3: 자격증명의 짝 없는 서로게이트 → UNEXPECTED가 아니라 VAL.INVALID_CONFIG.
+  - 보류: 공개 접미사 상위 도메인(x.co.uk) SRV — 호스트는 테넌트가 직접 고른 곳이라 자격증명이 테넌트가 지목한 곳 밖으로 가지 않는다. SRV 조회로 내부 DNS 존재 여부를 알 수 있는 점 — 기존 호스트 조회와 같은 수준이다. 사용자 이름 SASLprep — MongoDB 드라이버 규격은 사용자 이름을 prep하지 않는다.
+- 검증: make test **191 PASS**, 0 SKIPPED.
+  - 실제 MongoDB 8.0: CONNECTED, 틀린 비밀번호·없는 사용자·다른 인증 DB → AUTH_FAILED, 평문 서버에 TLS → TLS_FAILED.
+  - 가짜 서버: 무응답 → TIMEOUT, HTTP 응답 → UNEXPECTED, SCRAM 없는 ok → UNEXPECTED, 위조한 서버 서명 → UNEXPECTED, 반복 1억 → 거절.
+  - 단위: SRV 상위 도메인 규칙, SASLprep(RFC 4013 예), BSON 왕복, 무작위 바이트 300건(hypothesis)에서 정해진 예외로만 실패.
+- 미검증: Atlas·FerretDB 실제 호출(계정 없음), 실제 SRV 조회, TLS 성공 경로(dbprobe._dial은 Redis TLS 테스트로 검증), 콘솔 폼의 브라우저 E2E.

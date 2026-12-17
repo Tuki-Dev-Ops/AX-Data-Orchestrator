@@ -69,6 +69,21 @@ services:
       retries: 30
     deploy: {resources: {limits: {memory: 1g}}}
 
+  mongo-fixture:  # a source DB for connection tests only, not a platform engine (outside ADR-0005's scope)
+    image: mongo:8.0
+    profiles: [fixtures]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: udcp_fixture
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_FIXTURE_PASSWORD}
+    ports: ["127.0.0.1:${MONGO_FIXTURE_PORT:-27018}:27017"]
+    tmpfs: [/data/db, /data/configdb]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ping: 1}).ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    deploy: {resources: {limits: {memory: 1g}}}
+
   keycloak:
     <<: *restart
     image: quay.io/keycloak/keycloak:26.8.3
