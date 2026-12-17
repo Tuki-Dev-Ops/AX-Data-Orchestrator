@@ -12,6 +12,8 @@ if [[ -f .env && "${1:-}" != "--force" ]]; then
   for k in PG_MIGRATOR_PASSWORD PG_SYSTEM_PASSWORD KEYCLOAK_DB_PASSWORD KEYCLOAK_ADMIN_PASSWORD KEYCLOAK_DEV_TEST_CLIENT_SECRET MYSQL_FIXTURE_PASSWORD MYSQL_FIXTURE_ROOT_PASSWORD CLICKHOUSE_FIXTURE_PASSWORD MONGO_FIXTURE_PASSWORD; do
     grep -q "^$k=" .env || { echo "$k=$(rand 32 32)" >> .env; added=$((added+1)); }
   done
+  # SQL Server rejects a password without upper, lower, digit and symbol classes: the suffix guarantees them
+  grep -q "^MSSQL_FIXTURE_PASSWORD=" .env || { echo "MSSQL_FIXTURE_PASSWORD=$(rand 32 28)aA1-" >> .env; added=$((added+1)); }
   echo ".env exists: added $added missing key(s); use --force to rotate every local password"
   exit 0
 fi
@@ -32,6 +34,7 @@ MYSQL_FIXTURE_PASSWORD=$(rand 32 32)
 MYSQL_FIXTURE_ROOT_PASSWORD=$(rand 32 32)
 CLICKHOUSE_FIXTURE_PASSWORD=$(rand 32 32)
 MONGO_FIXTURE_PASSWORD=$(rand 32 32)
+MSSQL_FIXTURE_PASSWORD=$(rand 32 28)aA1-
 VAULT_KEK_DEV="dev-k1:$(openssl rand -base64 32)"
 
 umask 077
@@ -74,6 +77,8 @@ CLICKHOUSE_FIXTURE_PORT=18123
 CLICKHOUSE_FIXTURE_PASSWORD=${CLICKHOUSE_FIXTURE_PASSWORD}
 MONGO_FIXTURE_PORT=27018
 MONGO_FIXTURE_PASSWORD=${MONGO_FIXTURE_PASSWORD}
+MSSQL_FIXTURE_PORT=14333
+MSSQL_FIXTURE_PASSWORD=${MSSQL_FIXTURE_PASSWORD}
 
 # Identity (Keycloak realm "udcp"). Dev test client is for automated tests only and never exists in production realms.
 KEYCLOAK_PORT=18080

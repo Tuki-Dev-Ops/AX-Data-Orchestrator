@@ -51,7 +51,7 @@ export function Sources({ tenant, role }: { tenant: string; role: Role }) {
       {list && list.length === 0 ? (
         <Card className="py-16 text-center">
           <p className="text-[19px] font-bold">아직 연결한 데이터가 없어요</p>
-          <p className="mt-2 text-[15px] text-sub">API, PostgreSQL·MySQL·MongoDB·Redis·ClickHouse, S3 호환 저장소를 연결하면 한곳에 모아 원하는 표로 가공할 수 있어요.</p>
+          <p className="mt-2 text-[15px] text-sub">API, PostgreSQL·MySQL·SQL Server·MongoDB·Redis·ClickHouse, S3 호환 저장소를 연결하면 한곳에 모아 원하는 표로 가공할 수 있어요.</p>
           {canEdit && <button className={`${btn('primary', 'lg')} mt-8`} onClick={() => setAdding(true)}>첫 데이터 연결하기</button>}
         </Card>
       ) : (
@@ -244,7 +244,7 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
               </Field>
             </>
           )}
-          {['postgres', 'mysql', 'redis', 'clickhouse', 'mongodb'].includes(preset.kind) && (
+          {['postgres', 'mysql', 'redis', 'clickhouse', 'mongodb', 'sqlserver'].includes(preset.kind) && (
             <>
               {preset.kind === 'mongodb' && (
                 <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-grey-50 px-4 py-3 text-[15px] text-body">
@@ -264,10 +264,10 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
                 )}
               </div>
               {preset.kind !== 'redis' && (
-                <Field label={preset.kind === 'mongodb' ? '인증 데이터베이스 (선택)' : preset.kind === 'clickhouse' ? '데이터베이스 이름 (선택)' : '데이터베이스 이름'}
-                  hint={preset.kind === 'mongodb' ? '사용자를 만든 데이터베이스예요. 비워 두면 admin으로 확인해요.' : preset.kind === 'clickhouse' ? '비워 두면 default 데이터베이스로 확인해요.' : undefined}>
-                  <input className={input} value={db.database} spellCheck={false} placeholder={preset.kind === 'mongodb' ? 'admin' : preset.kind === 'clickhouse' ? 'default' : undefined}
-                    onChange={(e) => setDb({ ...db, database: e.target.value })} required={!['clickhouse', 'mongodb'].includes(preset.kind)} maxLength={63} />
+                <Field label={preset.kind === 'mongodb' ? '인증 데이터베이스 (선택)' : ['clickhouse', 'sqlserver'].includes(preset.kind) ? '데이터베이스 이름 (선택)' : '데이터베이스 이름'}
+                  hint={preset.kind === 'mongodb' ? '사용자를 만든 데이터베이스예요. 비워 두면 admin으로 확인해요.' : preset.kind === 'clickhouse' ? '비워 두면 default 데이터베이스로 확인해요.' : preset.kind === 'sqlserver' ? '비워 두면 master로 확인해요. Azure SQL은 데이터베이스 이름을 넣어 주세요.' : undefined}>
+                  <input className={input} value={db.database} spellCheck={false} placeholder={preset.kind === 'mongodb' ? 'admin' : preset.kind === 'clickhouse' ? 'default' : preset.kind === 'sqlserver' ? 'master' : undefined}
+                    onChange={(e) => setDb({ ...db, database: e.target.value })} required={!['clickhouse', 'mongodb', 'sqlserver'].includes(preset.kind)} maxLength={63} />
                 </Field>
               )}
               <Field label="보안 연결" hint={preset.kind === 'redis' || preset.kind === 'mongodb' ? '로그인과 ping만 보내고, 데이터는 읽거나 바꾸지 않아요.' : preset.kind === 'clickhouse' ? 'SELECT 1만 보내고, 데이터는 읽거나 바꾸지 않아요.' : '읽기 전용으로 로그인만 확인하고, 데이터는 바꾸지 않아요.'}>

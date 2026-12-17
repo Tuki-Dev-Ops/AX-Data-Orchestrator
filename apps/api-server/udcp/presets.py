@@ -1,5 +1,6 @@
 """Provider presets: HTTP APIs checked with one authenticated GET (2a), and kind="postgres"/"mysql" checked by logging in, kind="s3" by one signed list request, kind="redis" by AUTH+PING,
-kind="clickhouse" by SELECT 1 over HTTPS, kind="mongodb" by SCRAM-SHA-256 login + ping (2b).
+kind="clickhouse" by SELECT 1 over HTTPS, kind="mongodb" by SCRAM-SHA-256 login + ping,
+kind="sqlserver" by a TDS 7.4 login (2b).
 
 Presets hold no credentials. Endpoints and test paths follow each provider's public API docs (docs_url).
 Header names that carry credentials are fixed here, never taken from user config (S7).
@@ -57,6 +58,12 @@ def _s3(name: str, docs: str, endpoint: str | None = None, region: str = "us-eas
 
 
 PRESETS |= {
+    # SQL Server TDS 7.4: PRELOGIN + LOGIN7 (TLS inside the TDS handshake) on our own pinned socket
+    "sqlserver": _db("sqlserver", "SQL Server", "https://learn.microsoft.com/sql/database-engine/configure-windows/configure-sql-server-encryption",
+                     1433, host="sql.example.com", user="sa"),
+    "azure_sql": _db("sqlserver", "Azure SQL Database", "https://learn.microsoft.com/azure/azure-sql/database/connect-query-content-reference-guide",
+                     1433, host="myserver.database.windows.net",
+                     note="서버의 네트워킹 설정에서 이 서버의 IP를 방화벽 규칙에 추가해야 해요. 데이터베이스 이름을 꼭 넣으세요."),
     # MongoDB wire protocol: SCRAM-SHA-256 login + ping over OP_MSG on our own pinned socket
     "mongodb": _db("mongodb", "MongoDB", "https://www.mongodb.com/docs/manual/core/security-scram/", 27017,
                    host="mongo.example.com"),

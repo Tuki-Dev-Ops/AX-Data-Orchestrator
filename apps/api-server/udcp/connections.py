@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from . import dbprobe, egress, mongoprobe, s3probe, vault
+from . import dbprobe, egress, mongoprobe, mssqlprobe, s3probe, vault
 from .audit import record, require_role
 from .auth import Principal, TenantCtx, principal, tenant
 from .config import APP_ENV
@@ -42,7 +42,7 @@ FORBIDDEN = {"host", "content-length", "transfer-encoding", "connection", "te", 
              "keep-alive", "proxy-connection"}
 # Changing any of these sends the stored secret somewhere else, so the secret must be entered again (S1).
 SECRET_BOUND = ("endpoint", "header_name", "host", "port", "sslmode", "ca_pem", "srv")
-DB_PORTS = {"postgres": 5432, "mysql": 3306, "redis": 6379, "clickhouse": 8443, "mongodb": 27017}
+DB_PORTS = {"postgres": 5432, "mysql": 3306, "redis": 6379, "clickhouse": 8443, "mongodb": 27017, "sqlserver": 1433}
 
 
 class Config(BaseModel):
@@ -133,6 +133,8 @@ def _config(preset: dict, auth_type: str, c: Config) -> dict:
         out = {"host": c.host.lower(), "port": port, "sslmode": sslmode}
         if kind == "mongodb":  # database is the authentication database here
             out |= {"database": c.database or "admin", "srv": srv}
+        elif kind == "sqlserver":
+            out["database"] = c.database or "master"
         elif kind != "redis":
             out["database"] = c.database or "default"  # only ClickHouse can get here without one
         if c.ca_pem and kind == "clickhouse":  # HTTPS through the shared egress client trusts the system roots only
@@ -400,10 +402,11 @@ def test(cid: uuid.UUID, request: Request, ctx: TenantCtx = Depends(tenant)):
     preset = PRESETS[conn["preset"]]
     started, status, body, exc = time.monotonic(), None, b"", None
     kind = preset.get("kind")
-    if kind in ("postgres", "mysql", "redis", "mongodb"):
+    if kind in ("postgres", "mysql", "redis", "mongodb", "sqlserver"):
         probe, verdict = {"postgres": (dbprobe.probe, dbprobe.classify), "mysql": (dbprobe.probe_mysql, dbprobe.classify_mysql),
                           "redis": (dbprobe.probe_redis, dbprobe.classify_redis),
-                          "mongodb": (mongoprobe.probe, mongoprobe.classify)}[kind]
+                          "mongodb": (mongoprobe.probe, mongoprobe.classify),
+                          "sqlserver": (mssqlprobe.probe, mssqlprobe.classify)}[kind]
         try:
             probe(conn["config"], secret)
         except Exception as e:  # classified below; message never returned (may contain hostnames/IPs)

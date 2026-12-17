@@ -3,13 +3,14 @@ import type { ConnState } from '../../lib/api'
 import { BrandMark, Icon, type IconName } from '../../lib/icons'
 import { RESULT_TEXT, STATE } from '../../lib/labels'
 import { Chip } from '../../lib/ui'
-import { AI, CLICKHOUSE, MONGO, MYSQL, PG, REDIS, S3, WORK } from './data'
+import { AI, CLICKHOUSE, MONGO, MSSQL, MYSQL, PG, REDIS, S3, WORK } from './data'
 import { CtaBand, Features, PageHero, SiteShell, type SiteProps } from './Shell'
 
-// What each protocol family checks when a connection is saved. Mirrors the real probes (dbprobe, mongoprobe, s3probe, egress).
+// What each protocol family checks when a connection is saved. Mirrors the real probes (dbprobe, mongoprobe, mssqlprobe, s3probe, egress).
 const FAMILIES: [IconName, string, string, string[]][] = [
   ['db', 'PostgreSQL 방식', '로그인만 해 보고 바로 끊어요. 조회나 변경은 하지 않아요.', PG],
   ['db', 'MySQL 방식', '로그인만 해 보고 바로 끊어요. 평문 비밀번호를 보내는 인증 방식은 거절해요.', MYSQL],
+  ['db', 'SQL Server 방식', '로그인만 해 보고 바로 끊어요. 암호화를 요청했는데 서버가 못 하면 비밀번호를 보내지 않아요.', MSSQL],
   ['db', 'MongoDB 방식', '로그인(SCRAM)과 ping만 보내요. 서버도 비밀번호를 아는지 함께 확인해요.', MONGO],
   ['db', 'Redis 방식', '로그인과 PING만 보내요. 키나 값은 읽지 않아요.', REDIS],
   ['db', 'ClickHouse', 'HTTPS로 SELECT 1을 한 번 보내요. 테이블은 읽지 않아요.', CLICKHOUSE],
@@ -24,7 +25,7 @@ export function Connect(p: SiteProps) {
       <PageHero {...p} title={<>어디에 있든,<br />연결 방식 그대로</>} visual={<CheckSample />}
         lead="API, 데이터베이스, 파일 저장소를 키 하나로 연결해요. 저장하는 순간 실제로 접속해 보고, 됐는지 안 됐는지 그 자리에서 알려 드려요." />
 
-      <Features title={<>일곱 가지 방식으로<br />연결해요</>} lead="서비스마다 따로 만들지 않고 연결 방식 단위로 지원해요. 같은 방식을 쓰는 서비스는 그대로 연결돼요."
+      <Features title={<>여덟 가지 방식으로<br />연결해요</>} lead="서비스마다 따로 만들지 않고 연결 방식 단위로 지원해요. 같은 방식을 쓰는 서비스는 그대로 연결돼요."
         items={FAMILIES.map(([i, t, d, list]) => [i, t, <>{d}<span className="mt-5 flex flex-wrap gap-2">{list.map((s) => (
           <span key={s} className={`inline-flex h-9 items-center gap-2 rounded-xl bg-white pr-3 text-[13px] font-semibold text-body ring-1 ring-grey-200 ${s.startsWith('직접') ? 'pl-3' : 'pl-1'}`}>
             {!s.startsWith('직접') && <BrandMark plain name={s} className="size-7 rounded-lg" />}{s}

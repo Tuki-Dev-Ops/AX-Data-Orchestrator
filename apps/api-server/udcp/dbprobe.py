@@ -225,8 +225,9 @@ def _reply_line(sock, deadline: float) -> bytes:
 
 
 @contextmanager
-def _dial(host: str, port: int, cfg: dict, deadline: float):
-    """Our own socket to the pinned IP, TLS-verified unless sslmode=disable, cut by a timer at the deadline."""
+def _dial(host: str, port: int, cfg: dict, deadline: float, tls: bool = True):
+    """Our own socket to the pinned IP, TLS-verified unless sslmode=disable, cut by a timer at the deadline.
+    tls=False: the protocol negotiates TLS itself (SQL Server); the caller must verify it the same way."""
     ip = egress.pin(host, port, plain=cfg["sslmode"] == "disable")
     raw = socket.create_connection((ip, port), timeout=max(0.1, min(5.0, deadline - time.monotonic())))
     sock, killer, timer = raw, None, None
@@ -234,7 +235,7 @@ def _dial(host: str, port: int, cfg: dict, deadline: float):
         killer = raw.dup()  # the TLS socket takes over raw's fd; the timer needs its own handle to cut a slow handshake
         timer = threading.Timer(max(0.0, deadline - time.monotonic()), lambda: _shutdown(killer))
         timer.start()
-        if cfg["sslmode"] != "disable":
+        if tls and cfg["sslmode"] != "disable":
             try:
                 sock = ssl.create_default_context(cadata=cfg.get("ca_pem")).wrap_socket(raw, server_hostname=host)
             except ssl.SSLError:

@@ -550,3 +550,20 @@
   - 서버 쪽 정책은 그대로다(ADR-0008, keycloak-sync): 운영은 Google만, 개발에서 Google 키가 없을 때만 Keycloak 비밀번호 폼이 보인다.
 - 검증: tsc·vite build 통과, oxlint 경고 4건(기존). 브라우저 확인: /login 1440·390, Connect 전체 화면.
 - 미검증: 실제 Google 로그인(GOOGLE_CLIENT_ID/SECRET 없음 → SKIPPED).
+
+## (9-10) 2026-12-17 실제 계정·키 확인 목록 · 2b-7 SQL Server
+- 계정·API 키가 있어야 확인할 수 있는 항목을 docs/operations/live-verification.md 한곳에 모았다(DB 11, 파일 저장소 9, API 9, 플랫폼 설정 3). 서비스 키는 콘솔(Vault)로, 플랫폼 키(Google OAuth 등)는 `.env`로 넣는다.
+- SQL Server 계열(kind=sqlserver): SQL Server, Azure SQL Database.
+  - 드라이버(pymssql, pytds, ODBC)는 소켓을 스스로 열어 egress 규칙을 지킬 수 없다. 그래서 TDS 7.4 PRELOGIN과 LOGIN7만 직접 만든다(udcp/mssqlprobe.py).
+  - TLS는 TDS 방식대로 PRELOGIN 패킷 안에서 핸드셰이크한다(ssl.MemoryBIO). 검증은 다른 프로브와 같은 기본 컨텍스트(시스템 루트 또는 연결의 CA, 호스트 이름)다. dbprobe._dial에 tls=False를 추가해 소켓·데드라인만 공유한다.
+  - verify-full에서 서버가 암호화를 못 하면(NOT_SUP/OFF) 비밀번호를 보내지 않고 TLS_FAILED다. disable은 허용 목록의 내부 주소만이고, 그때 서버가 암호화를 요구하면 VAL.INVALID_CONFIG다.
+  - CONNECTED는 LOGINACK이 있고 ERROR가 없으며 DONE 상태에 오류 비트가 없을 때만이다. 오류 번호: 18456 등 → AUTH_FAILED, 4060·40532 → VAL.INVALID_CONFIG, 916·40615(Azure 방화벽) → PERMISSION_DENIED.
+  - 알려진 한계(코드에 shortcut): Azure SQL의 Redirect 라우팅 응답은 따라가지 않는다(Azure 안의 클라이언트에만 해당). 지금은 NET.UNEXPECTED_RESPONSE다.
+- 픽스처: mcr.microsoft.com/mssql/server:2022-latest(Microsoft 공식 이미지, Developer 에디션, fixtures 프로필). compose에 ACCEPT_EULA=Y를 넣었다. Developer 에디션은 개발·테스트 용도로만 쓸 수 있다. 비밀번호는 SQL Server 복잡도 규칙에 맞게 make env가 만든다.
+- 보안 리뷰(ecc:security-reviewer): Critical/High 없음. 반영: DONE 토큰 길이 확인과 오류 비트 검사, 18486(계정 잠김) 매핑. 보류: _dial(tls=False) 호출자 강제(호출자는 mssqlprobe 하나뿐), 핸드셰이크 중 레코드 분할 시 데드라인까지 대기(이미 10초로 제한).
+- 검증: make test **213 PASS**, 0 SKIPPED.
+  - 실제 SQL Server 2022: CONNECTED, 틀린 비밀번호·없는 사용자 → AUTH_FAILED, 없는 DB → VAL.INVALID_CONFIG(4060), 자체 서명 인증서 → TLS_FAILED.
+  - TDS 안 TLS 핸드셰이크 + 암호화된 LOGIN7: 인증서 신뢰만 테스트에서 풀고 CONNECTED·AUTH_FAILED 확인.
+  - 가짜 서버: 무응답, TDS 아님, 암호화 강요, 암호화 불가(다운그레이드 거부), LOGINACK 없음, DONE 오류, 잘린 DONE, Azure 방화벽 40615. 단위: LOGIN7 배치, 긴 비밀번호 패킷 분할, 토큰 파서 무작위 300건.
+- 콘솔 폼·사이트: SQL Server 종류(데이터베이스 선택, 비우면 master), Connect·연결 서비스 페이지에 SQL Server 방식 추가, '곧 열려요'에서 뺐다. 로고는 Simple Icons에 없어 이니셜 타일이다.
+- 미검증: Azure SQL 실제 호출(계정 없음), 공인 인증서를 쓰는 SQL Server에 verify-full로 접속.

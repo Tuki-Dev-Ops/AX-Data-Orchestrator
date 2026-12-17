@@ -8,7 +8,7 @@ env:            ## generate local .env + S3 credentials (dev only)
 up:             ## core: postgres, valkey, s3
 	$(COMPOSE) --profile core up -d --wait
 
-fixtures:       ## throwaway source DBs for connection tests (MySQL, ClickHouse, MongoDB)
+fixtures:       ## throwaway source DBs for connection tests (MySQL, ClickHouse, MongoDB, SQL Server)
 	$(COMPOSE) --profile fixtures up -d --wait
 
 up-obs:         ## core + observability
