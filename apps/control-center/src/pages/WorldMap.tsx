@@ -6,7 +6,7 @@ import { useEffect, useRef, type CSSProperties } from 'react'
 const HUB: [number, number] = [37.5665, 126.978]
 const SOURCES = [
   { id: 'api', name: 'REST API', note: '결제 데이터', at: [19.4326, -99.1332] }, // routes avoid the poles and Seoul's antipode: those great circles tear on the flat map
-  { id: 'db', name: 'PostgreSQL', note: '곧 열려요', at: [-33.8688, 151.2093] },
+  { id: 'db', name: 'PostgreSQL', note: '데이터베이스', at: [-33.8688, 151.2093] },
   { id: 'file', name: 'S3', note: '곧 열려요', at: [-12.0464, -77.0428] },
   { id: 'a', at: [37.7749, -122.4194] },
   { id: 'b', at: [1.3521, 103.8198] },

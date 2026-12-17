@@ -50,7 +50,7 @@ export function Sources({ tenant, role }: { tenant: string; role: Role }) {
       {list && list.length === 0 ? (
         <Card className="py-16 text-center">
           <p className="text-[19px] font-bold">아직 연결한 데이터가 없어요</p>
-          <p className="mt-2 text-[15px] text-sub">API로 데이터를 연결하면 한곳에 모아 원하는 표로 가공할 수 있어요. 데이터베이스 연결은 곧 열려요.</p>
+          <p className="mt-2 text-[15px] text-sub">API나 PostgreSQL을 연결하면 한곳에 모아 원하는 표로 가공할 수 있어요. 다른 데이터베이스와 파일 저장소는 곧 열려요.</p>
           {canEdit && <button className={`${btn('primary', 'lg')} mt-8`} onClick={() => setAdding(true)}>첫 데이터 연결하기</button>}
         </Card>
       ) : (
@@ -149,6 +149,7 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
   const [auth, setAuth] = useState<AuthType>('bearer')
   const [secret, setSecret] = useState<Secret>({})
   const [cfg, setCfg] = useState({ endpoint: '', test_path: '/', header_name: 'X-API-Key' })
+  const [db, setDb] = useState({ host: '', port: '5432', database: '', sslmode: 'verify-full' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
 
@@ -161,9 +162,11 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
     setBusy(true)
     setError(null)
     try {
-      const config = preset.custom
-        ? { endpoint: cfg.endpoint, test_path: cfg.test_path, ...(auth === 'api_key' ? { header_name: cfg.header_name } : {}) }
-        : {}
+      const config = preset.kind === 'postgres'
+        ? { ...db, port: Number(db.port) }
+        : preset.custom
+          ? { endpoint: cfg.endpoint, test_path: cfg.test_path, ...(auth === 'api_key' ? { header_name: cfg.header_name } : {}) }
+          : {}
       const c = await api<Connection>('/connections', { tenant, method: 'POST', body: JSON.stringify({
         preset: preset.key, name, auth_type: auth, config, ...(auth !== 'none' ? { secret } : {}) }) })
       setSecret({})
@@ -219,10 +222,33 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
               )}
             </>
           )}
+          {preset.kind === 'postgres' && (
+            <>
+              <div className="grid grid-cols-[1fr_7rem] gap-3">
+                <Field label="호스트" hint="데이터베이스 서버 주소예요.">
+                  <input className={input} placeholder="db.example.com" value={db.host} spellCheck={false}
+                    onChange={(e) => setDb({ ...db, host: e.target.value })} required pattern="^[A-Za-z0-9](?:[A-Za-z0-9.\-]*[A-Za-z0-9])?$" />
+                </Field>
+                <Field label="포트">
+                  <input className={input} inputMode="numeric" value={db.port} onChange={(e) => setDb({ ...db, port: e.target.value })} required pattern="^[0-9]{1,5}$" />
+                </Field>
+              </div>
+              <Field label="데이터베이스 이름">
+                <input className={input} value={db.database} spellCheck={false} onChange={(e) => setDb({ ...db, database: e.target.value })} required maxLength={63} />
+              </Field>
+              <Field label="보안 연결" hint="읽기 전용으로 로그인만 확인하고, 데이터는 바꾸지 않아요.">
+                <select className={`${select} h-14 rounded-2xl text-[17px]`} value={db.sslmode} onChange={(e) => setDb({ ...db, sslmode: e.target.value })}>
+                  <option value="verify-full">인증서까지 확인 (권장)</option>
+                  <option value="require">암호화만</option>
+                  <option value="disable">암호화 안 함 (허용된 내부 주소만)</option>
+                </select>
+              </Field>
+            </>
+          )}
           <SecretFields auth={auth} label={preset.key_label} placeholder={preset.key_placeholder} value={secret} onChange={setSecret} />
           {preset.docs_url && (
             <a href={preset.docs_url} target="_blank" rel="noreferrer" className="w-fit text-[14px] font-semibold text-primary-text hover:underline">
-              키는 어디서 받나요?
+              {preset.kind === 'postgres' ? '연결 설정 안내' : '키는 어디서 받나요?'}
             </a>
           )}
           <ErrorBox error={error} />

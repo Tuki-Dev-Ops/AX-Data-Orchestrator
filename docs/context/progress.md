@@ -381,3 +381,22 @@
 - packages/types: 2a 연결 엔드포인트에 맞춰 OpenAPI 타입을 다시 생성했다(추가분만).
 - CI run 49944921696: api ✓ / web ✓.
 - 남은 일: Actions의 Node 20 지원 종료 경고 → checkout/setup-node/setup-uv 버전 업.
+
+## (9) 2026-12-17 2b-1 PostgreSQL 연결 · CI Node 24
+- CI: actions를 Node 24 메이저로 올렸다(checkout v7, setup-node v7, setup-uv v10.4.2). run 49945587065에서 api ✓ web ✓, Node 20 경고 0건.
+- PostgreSQL 연결 (프리셋 `postgresql`, kind=postgres, 인증은 기존 basic을 재사용해 마이그레이션 없음)
+  - 설정: host / port / database / sslmode. sslmode는 verify-full(기본) / require / disable.
+  - 연결 테스트는 로그인만 하고 쿼리는 보내지 않는다.
+  - egress.pin으로 IP 고정(hostaddr). 사설 주소와 sslmode=disable은 allowlist에 있을 때만 허용한다.
+  - libpq 하드닝: sslcertmode=disable, passfile=/dev/null, gssencmode=disable, require_auth=scram(md5는 verify-full일 때만), PG* 환경변수 제거.
+  - host·port·sslmode가 바뀌면 비밀번호를 파기한다(SECRET_BOUND).
+  - 결과 분류는 libpq 메시지로 한다. 영어 메시지만 지원하고, 그 외는 DB.CONNECTION_FAILED로 떨어진다(shortcut으로 표시).
+- 보안 리뷰(ecc:security-reviewer)
+  - High 2건 수정: 로그인 후 쿼리 무기한 대기, 서버가 인증 방식을 고르는 문제.
+  - Medium 1건 수정: PG* 환경변수.
+  - Low(테넌트별 /test 제한)는 2b 다음 항목으로 남겼다.
+- UI: 연결 추가 폼에 DB 입력란을 추가했다. 랜딩, 소스 화면, PRODUCT.md에서 PostgreSQL을 '곧 열려요'에서 '연결 가능'으로 바꿨다.
+- 검증: make test **117 PASS**, 1 SKIPPED(anthropic 네트워크). 실제 로컬 Postgres 로그인 결과 5종(CONNECTED, AUTH_FAILED, VAL.INVALID_CONFIG, PERM.DENIED, TLS_FAILED)과 egress 차단 4종을 확인했다. tsc와 build OK.
+  - github 실호출 테스트는 이 네트워크의 DNS64(64:ff9b::/96) 응답 때문에 가드가 차단해 SKIPPED였다. 설계대로의 동작이다.
+- 미검증: 브라우저에서 DB 폼으로 실제 저장·테스트해 보는 E2E. 외부 TLS(verify-full) DB에 실제로 연결해 보는 것(접근 가능한 외부 DB가 없음).
+- 2b 남은 일: MySQL, S3, GraphQL, MCP, 웹훅, OAuth2, 4-eyes reveal, 만료, 테넌트별 /test 제한, KMS 어댑터, SNI 불일치 테스트, 키링 환경 분리 확인.

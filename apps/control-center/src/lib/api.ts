@@ -29,7 +29,7 @@ export type Connection = {
 export type AuthType = 'api_key' | 'bearer' | 'basic' | 'none'
 export type Preset = {
   key: string; name: string; category: string; auth: AuthType[]; key_label: string; key_placeholder: string
-  docs_url: string | null; custom: boolean
+  docs_url: string | null; custom: boolean; kind: 'http' | 'postgres'
 }
 export type AuditPage = { chain_intact: boolean; first_broken_seq: number | null; events: AuditEvent[] }
 

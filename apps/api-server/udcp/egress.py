@@ -55,14 +55,20 @@ def resolve(url: str) -> tuple[str, str, int, str]:
     if u.scheme not in ("https", "http") or not host or u.username or u.password:
         raise Blocked("only http(s) URLs without embedded credentials are allowed")
     port = u.port or (443 if u.scheme == "https" else 80)
-    allowed = f"{host}:{port}" in allowlist()
-    if u.scheme == "http" and not allowed:
-        raise Blocked("plain http is only allowed for allowlisted internal hosts")
+    return u.scheme, host, port, pin(host, port, plain=u.scheme == "http")
+
+
+def pin(host: str, port: int, *, plain: bool) -> str:
+    """Resolve host once and return the IP to connect to. Unencrypted (plain) traffic and non-global
+    addresses are only allowed for allowlisted host:port. Raises Blocked or socket.gaierror."""
+    allowed = f"{host.lower()}:{port}" in allowlist()
+    if plain and not allowed:
+        raise Blocked("unencrypted connections are only allowed for allowlisted internal hosts")
     infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     ips = [ipaddress.ip_address(i[4][0].split("%")[0]) for i in infos]
     if not allowed and (not ips or not all(_global(ip) for ip in ips)):
         raise Blocked("destination resolves to a private, loopback, link-local or reserved address")
-    return u.scheme, host, port, str(ips[0])
+    return str(ips[0])
 
 
 def get(url: str, headers: dict[str, str]) -> Reply:

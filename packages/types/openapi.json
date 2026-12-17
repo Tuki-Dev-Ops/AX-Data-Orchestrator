@@ -1257,6 +1257,61 @@
       "type": "object",
       "maxProperties": 10,
       "title": "Headers"
+     },
+     "host": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 253,
+        "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Host"
+     },
+     "port": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 65535.0,
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Port"
+     },
+     "database": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 63,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Database"
+     },
+     "sslmode": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "verify-full",
+         "require",
+         "disable"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sslmode"
      }
     },
     "type": "object",

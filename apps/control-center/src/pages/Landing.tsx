@@ -5,8 +5,8 @@ import { WorldMap } from './WorldMap'
 
 type Props = { signedIn: boolean; onStart: () => void; onLogin: () => void }
 
-const SERVICES = ['REST API 직접 입력', 'Anthropic', 'OpenAI', 'Google Gemini', 'GitHub', 'Notion', 'Slack', 'Stripe', 'Firecrawl', 'Bright Data']
-const SOON = ['PostgreSQL', 'MySQL', 'S3 호환 저장소', 'GraphQL', '웹훅', 'MCP']
+const SERVICES = ['REST API 직접 입력', 'PostgreSQL', 'Anthropic', 'OpenAI', 'Google Gemini', 'GitHub', 'Notion', 'Slack', 'Stripe', 'Firecrawl', 'Bright Data']
+const SOON = ['MySQL', 'S3 호환 저장소', 'GraphQL', '웹훅', 'MCP']
 
 export function Landing({ signedIn, onStart, onLogin }: Props) {
   const cta = signedIn ? '콘솔로 가기' : '무료로 시작하기'
@@ -88,7 +88,7 @@ export function Landing({ signedIn, onStart, onLogin }: Props) {
           <div className="mt-12 md:mt-16"><FlowCanvas /></div>
           <ol className="mt-12 grid gap-10 md:mt-16 md:grid-cols-3 md:gap-12">
             {([
-              ['서비스를 연결해요', '연결할 곳을 고르고 API 키를 붙여 넣으면 저장하는 순간 실제로 연결해 보고 결과를 알려 드려요. 데이터베이스와 파일 저장소 연결은 곧 열려요.', true],
+              ['서비스를 연결해요', '연결할 곳을 고르고 API 키를 붙여 넣으면 저장하는 순간 실제로 연결해 보고 결과를 알려 드려요. PostgreSQL도 연결할 수 있고, 파일 저장소 연결은 곧 열려요.', true],
               ['원하는 걸 말하고 골라요', '‘지난달 결제를 고객별로 묶어 줘’처럼 말하면 AI가 정리 방법을 제안하고, 필요한 것만 골라 담아요.', false],
               ['표로 받아서 바로 써요', '결과는 표 하나로 정리돼요. 엑셀, 팀 전용 API, 레시피 URL로 가져가요. 레시피 URL에는 키와 데이터가 들어가지 않아요.', false],
             ] as [string, string, boolean][]).map(([t, d, ready], i) => (
@@ -142,7 +142,7 @@ export function Landing({ signedIn, onStart, onLogin }: Props) {
 
 // n8n-style flow picture of the product: sources -> assistant -> table -> outputs. Sample content, labelled.
 function FlowCanvas() {
-  const src = [['API', '결제 API', 58, true], ['DB', 'PostgreSQL', 178, false], ['S3', 'S3 파일', 298, false]] as const // node centres 90/210/330
+  const src = [['API', '결제 API', 58, true], ['DB', 'PostgreSQL', 178, true], ['S3', 'S3 파일', 298, false]] as const // node centres 90/210/330
   const out = [['엑셀', 86], ['API', 186], ['레시피 URL', 286]] as const // centres 110/210/310
   // Every connector runs port to port: it starts and ends on a port ring at a node's edge.
   const edges = [

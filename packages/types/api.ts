@@ -301,6 +301,14 @@ export interface components {
             headers?: {
                 [key: string]: string;
             };
+            /** Host */
+            host?: string | null;
+            /** Port */
+            port?: number | null;
+            /** Database */
+            database?: string | null;
+            /** Sslmode */
+            sslmode?: ("verify-full" | "require" | "disable") | null;
         };
         /** ConnectionIn */
         ConnectionIn: {

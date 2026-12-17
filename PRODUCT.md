@@ -25,7 +25,7 @@ Keys and data are handled like infrastructure, not a chat toy: per-version envel
 
 ## Capabilities and Constraints
 - Live today: workspaces, invites and roles, audit log, data connections with a real connection test (10 presets plus custom REST).
-- Planned connectors, not live (label 곧 열려요): PostgreSQL, MySQL, S3-compatible storage, GraphQL, webhooks, MCP (roadmap Stage 2b).
+- Live: PostgreSQL (login test, read-only; 2026-12-17). Planned connectors, not live (label 곧 열려요): MySQL, S3-compatible storage, GraphQL, webhooks, MCP (roadmap Stage 2b).
 - Not live yet (must be labelled "곧 열려요" wherever shown): the AI assistant, processing-option selection, result tables, Excel/API/recipe-URL export.
 - Never mark an unconnected feature as connected; mock or sample content is labelled as such.
 

@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from . import egress, vault
+from . import dbprobe, egress, vault
 from .audit import record, require_role
 from .auth import Principal, TenantCtx, principal, tenant
 from .config import APP_ENV
@@ -37,7 +37,7 @@ SENSITIVE = ("authorization", "cookie", "proxy-authorization", "x-api-key", "api
 FORBIDDEN = {"host", "content-length", "transfer-encoding", "connection", "te", "upgrade", "trailer", "expect",
              "keep-alive", "proxy-connection"}
 # Changing any of these sends the stored secret somewhere else, so the secret must be entered again (S1).
-SECRET_BOUND = ("endpoint", "header_name")
+SECRET_BOUND = ("endpoint", "header_name", "host", "port", "sslmode")
 
 
 class Config(BaseModel):
@@ -45,6 +45,10 @@ class Config(BaseModel):
     test_path: str | None = Field(default=None, max_length=300, pattern=r"^/[^\s#]*$")
     header_name: str | None = Field(default=None, max_length=60, pattern=r"^[A-Za-z0-9-]+$")
     headers: dict[str, str] = Field(default_factory=dict, max_length=10)
+    host: str | None = Field(default=None, max_length=253, pattern=r"^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$")
+    port: int | None = Field(default=None, ge=1, le=65535)
+    database: str | None = Field(default=None, min_length=1, max_length=63)
+    sslmode: Literal["verify-full", "require", "disable"] | None = None
 
 
 class SecretIn(BaseModel):
@@ -84,6 +88,13 @@ def _secret_dict(auth_type: str, s: SecretIn) -> dict:
 
 def _config(preset: dict, auth_type: str, c: Config) -> dict:
     out: dict = {}
+    if preset.get("kind") == "postgres":
+        if not c.host or not c.database:
+            raise UdcpError("VAL.INVALID_INPUT", "host and database are required")
+        if c.endpoint or c.test_path or c.header_name or c.headers:
+            raise UdcpError("VAL.INVALID_INPUT", "database connections take host, port, database and sslmode only")
+        return {"host": c.host.lower(), "port": c.port or 5432, "database": c.database,
+                "sslmode": c.sslmode or "verify-full"}
     if preset["endpoint"] is None:  # custom_rest: user supplies endpoint and test path
         if not c.endpoint or not c.test_path:
             raise UdcpError("VAL.INVALID_INPUT", "endpoint and test_path are required")
@@ -312,17 +323,26 @@ def test(cid: uuid.UUID, request: Request, ctx: TenantCtx = Depends(tenant)):
             secret = vault.unseal(vault.Sealed(v.kek_id, bytes(v.wrapped_dek), bytes(v.ciphertext)),
                                   vault.aad(ctx.tenant_id, cid, v.version))
     # The outbound call runs outside any DB transaction so a slow provider never holds a lock.
-    url, headers = _request(conn, secret)
-    del secret
+    preset = PRESETS[conn["preset"]]
     started, status, body, exc = time.monotonic(), None, b"", None
-    try:
-        reply = egress.get(url, headers)
-        status, body = reply.status, reply.body
-    except Exception as e:  # classified below; message never returned (may contain hostnames/IPs)
-        exc = e
-    finally:
-        headers.clear()
-    state, code = classify(PRESETS[conn["preset"]], status, body, exc)
+    if preset.get("kind") == "postgres":
+        try:
+            dbprobe.probe(conn["config"], secret)
+        except Exception as e:  # classified below; message never returned (may contain hostnames/IPs)
+            exc = e
+        del secret
+        state, code = dbprobe.classify(exc)
+    else:
+        url, headers = _request(conn, secret)
+        del secret
+        try:
+            reply = egress.get(url, headers)
+            status, body = reply.status, reply.body
+        except Exception as e:  # classified below; message never returned (may contain hostnames/IPs)
+            exc = e
+        finally:
+            headers.clear()
+        state, code = classify(preset, status, body, exc)
     result = {"result": state, "error_code": code, "http_status": status,
               "latency_ms": round((time.monotonic() - started) * 1000), "at": datetime.now(timezone.utc).isoformat()}
     with tenant_session(ctx.tenant_id) as s:
