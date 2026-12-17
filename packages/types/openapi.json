@@ -1336,6 +1336,18 @@
        }
       ],
       "title": "Region"
+     },
+     "ca_pem": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 6000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ca Pem"
      }
     },
     "type": "object",

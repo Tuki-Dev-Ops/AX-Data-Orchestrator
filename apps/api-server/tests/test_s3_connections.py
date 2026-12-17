@@ -66,9 +66,12 @@ def test_private_endpoint_blocked_and_config_validated(user):  # noqa: F811
     tid = workspace(owner)
     res = run_test(owner, tid, s3(owner, tid, "a", "b", endpoint="https://10.0.0.5")["id"])
     assert (res["result"], res["error_code"]) == ("CONNECTION_FAILED", "NET.EGRESS_BLOCKED")
-    s3(owner, tid, "a", "b", endpoint="https://s3.example.com/extra/path", status=422)
+    s3(owner, tid, "a", "b", endpoint="https://ref.supabase.co/storage/v1/s3")  # a base path is allowed
     s3(owner, tid, "a", "b", bucket="Bad_Bucket", status=422)
     s3(owner, tid, "a", "b", endpoint="https://s3.example.com?", status=422)
+    for bad in ("https://s3.example.com/a/../b", "https://s3.example.com/%2e%2e", "https://s3.example.com/a\\b",
+                "https://s3.example.com/a b"):
+        s3(owner, tid, "a", "b", endpoint=bad, status=422)
 
 
 @needs_stack
@@ -86,3 +89,34 @@ def test_error_codes_map_from_the_body():
     assert s3probe.classify(403, body) == ("PERMISSION_DENIED", "PERM.DENIED")
     assert s3probe.classify(301, b"<Error><Code>PermanentRedirect</Code></Error>")[1] == "VAL.INVALID_CONFIG"
     assert s3probe.classify(200, b"<html>captive portal</html>") == ("CONNECTION_FAILED", "NET.UNEXPECTED_RESPONSE")
+
+
+@needs_stack
+@pytest.mark.parametrize("preset,endpoint,region", [
+    ("s3", None, "us-east-1"),
+    ("backblaze_b2", "https://s3.us-west-004.backblazeb2.com", "us-west-004"),
+    ("gcs", None, None),        # endpoint and region come from the preset
+    ("tigris", None, None),
+    ("storj", None, None),
+    ("oci_object_storage", "https://axaxnpcrorw5.compat.objectstorage.us-ashburn-1.oraclecloud.com", "us-ashburn-1"),
+])
+def test_real_service_rejects_an_invalid_key(user, preset, endpoint, region):  # noqa: F811
+    owner = user()
+    tid = workspace(owner)
+    cfg = {"bucket": "udcp-probe-zz"} | ({"endpoint": endpoint} if endpoint else {}) | ({"region": region} if region else {})
+    r = client.post("/api/v1/connections", headers=h(owner, tid), json={
+        "preset": preset, "name": "p", "config": cfg,
+        "secret": {"username": "AKIAUDCPINVALID00000", "password": "invalid" * 6}})
+    assert r.status_code == 201, r.text
+    res = run_test(owner, tid, r.json()["id"])
+    if res["result"] in ("TIMEOUT", "CONNECTION_FAILED") and res["error_code"] != "VAL.INVALID_CONFIG":
+        pytest.skip(f"SKIPPED: {preset} not reachable from this network ({res['error_code']})")
+    assert (res["result"], res["error_code"]) == ("AUTH_FAILED", "AUTH.INVALID_CREDENTIALS")
+
+
+def test_every_preset_is_public_and_complete(user):  # noqa: F811
+    from udcp.presets import PRESETS
+    listed = {p["key"]: p for p in client.get("/api/v1/connection-presets", headers=h(user())).json()}
+    assert set(listed) == set(PRESETS)
+    for p in listed.values():
+        assert p["name"] and p["category"] and p["kind"] and (p["docs_url"] or p["key"] == "custom_rest")

@@ -313,6 +313,8 @@ export interface components {
             bucket?: string | null;
             /** Region */
             region?: string | null;
+            /** Ca Pem */
+            ca_pem?: string | null;
         };
         /** ConnectionIn */
         ConnectionIn: {

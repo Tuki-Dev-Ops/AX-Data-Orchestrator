@@ -122,14 +122,14 @@ export function Sources({ tenant, role }: { tenant: string; role: Role }) {
 
 type Secret = { value?: string; username?: string; password?: string }
 
-function SecretFields({ auth, label, placeholder, value, onChange, userLabel }:
-  { auth: AuthType; label: string; placeholder: string; value: Secret; onChange: (s: Secret) => void; userLabel?: string | null }) {
+function SecretFields({ auth, label, placeholder, value, onChange, userLabel, userHint }:
+  { auth: AuthType; label: string; placeholder: string; value: Secret; onChange: (s: Secret) => void; userLabel?: string | null; userHint?: string }) {
   const common = { className: input, autoComplete: 'off', spellCheck: false, required: true }
   if (auth === 'none') return null
   if (auth === 'basic') {
     return (
       <>
-        <Field label={userLabel ?? '아이디'}><input {...common} autoComplete="off" value={value.username ?? ''} onChange={(e) => onChange({ ...value, username: e.target.value })} /></Field>
+        <Field label={userLabel ?? '아이디'}><input {...common} placeholder={userHint} autoComplete="off" value={value.username ?? ''} onChange={(e) => onChange({ ...value, username: e.target.value })} /></Field>
         <Field label={userLabel ? label : '비밀번호'} hint={userLabel ? '저장한 뒤에는 다시 보여 드리지 않아요.' : undefined}><input {...common} type="password" autoComplete="new-password" value={value.password ?? ''} onChange={(e) => onChange({ ...value, password: e.target.value })} /></Field>
       </>
     )
@@ -149,13 +149,18 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
   const [auth, setAuth] = useState<AuthType>('bearer')
   const [secret, setSecret] = useState<Secret>({})
   const [cfg, setCfg] = useState({ endpoint: '', test_path: '/', header_name: 'X-API-Key' })
-  const [db, setDb] = useState({ host: '', port: '5432', database: '', sslmode: 'verify-full' })
+  const [db, setDb] = useState({ host: '', port: '5432', database: '', sslmode: 'verify-full', ca_pem: '' })
   const [s3, setS3] = useState({ endpoint: '', bucket: '', region: 'ap-northeast-2' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
 
   function reset() { setPreset(null); setSecret({}); setError(null); setBusy(false) }
-  function pick(p: Preset) { setPreset(p); setName(p.name); setAuth(p.auth[0]); setSecret({}); setDb({ host: '', port: p.kind === 'mysql' ? '3306' : '5432', database: '', sslmode: 'verify-full' }) }
+  function pick(p: Preset) {
+    const d = p.defaults ?? {}
+    setPreset(p); setName(p.name); setAuth(p.auth[0]); setSecret({})
+    setDb({ host: '', port: d.port ? String(d.port) : '', database: '', sslmode: d.sslmode ?? 'verify-full', ca_pem: '' })
+    setS3({ endpoint: d.endpoint ?? '', bucket: '', region: d.region ?? 'us-east-1' })
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -166,7 +171,7 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
       const config = preset.kind === 's3'
         ? { bucket: s3.bucket, region: s3.region, ...(s3.endpoint ? { endpoint: s3.endpoint } : {}) }
         : preset.kind !== 'http'
-        ? { ...db, port: Number(db.port) }
+        ? { host: db.host, port: Number(db.port), database: db.database, sslmode: db.sslmode, ...(db.ca_pem.trim() ? { ca_pem: db.ca_pem } : {}) }
         : preset.custom
           ? { endpoint: cfg.endpoint, test_path: cfg.test_path, ...(auth === 'api_key' ? { header_name: cfg.header_name } : {}) }
           : {}
@@ -234,7 +239,7 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
                 <input className={input} value={s3.region} spellCheck={false} onChange={(e) => setS3({ ...s3, region: e.target.value })} required pattern="^[a-z0-9\-]{2,30}$" />
               </Field>
               <Field label="엔드포인트 (선택)" hint="AWS S3면 비워 두세요. 다른 S3 호환 서비스는 기본 주소를 적어 주세요.">
-                <input className={input} type="url" placeholder="https://s3.example.com" value={s3.endpoint} onChange={(e) => setS3({ ...s3, endpoint: e.target.value })} />
+                <input className={input} type="url" placeholder={preset.hints?.endpoint || 'https://s3.example.com'} value={s3.endpoint} onChange={(e) => setS3({ ...s3, endpoint: e.target.value })} />
               </Field>
             </>
           )}
@@ -242,7 +247,7 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
             <>
               <div className="grid grid-cols-[1fr_7rem] gap-3">
                 <Field label="호스트" hint="데이터베이스 서버 주소예요.">
-                  <input className={input} placeholder="db.example.com" value={db.host} spellCheck={false}
+                  <input className={input} placeholder={preset.hints?.host || 'db.example.com'} value={db.host} spellCheck={false}
                     onChange={(e) => setDb({ ...db, host: e.target.value })} required pattern="^[A-Za-z0-9](?:[A-Za-z0-9.\-]*[A-Za-z0-9])?$" />
                 </Field>
                 <Field label="포트">
@@ -259,9 +264,18 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
                   <option value="disable">암호화 안 함 (허용된 내부 주소만)</option>
                 </select>
               </Field>
+              {db.sslmode !== 'disable' && (
+                <details className="rounded-2xl bg-grey-50 px-4 py-3">
+                  <summary className="cursor-pointer text-[15px] font-semibold text-body">자체 CA 인증서 (선택)</summary>
+                  <p className="mt-2 text-[13px] leading-relaxed text-sub">서비스가 자체 CA를 쓰면 콘솔에서 받은 CA 인증서(PEM)를 붙여 넣으세요. 공개 정보라 키처럼 숨기지 않아요.</p>
+                  <textarea className={`${input} mt-2 h-28 py-3 font-mono text-[12px]`} spellCheck={false} placeholder="-----BEGIN CERTIFICATE-----"
+                    value={db.ca_pem} onChange={(e) => setDb({ ...db, ca_pem: e.target.value })} maxLength={6000} />
+                </details>
+              )}
             </>
           )}
-          <SecretFields auth={auth} label={preset.key_label} placeholder={preset.key_placeholder} value={secret} onChange={setSecret} userLabel={preset.user_label} />
+          {preset.note && <p className="rounded-2xl bg-grey-50 px-4 py-3 text-[14px] leading-relaxed text-body">{preset.note}</p>}
+          <SecretFields auth={auth} label={preset.key_label} placeholder={preset.key_placeholder} value={secret} onChange={setSecret} userLabel={preset.user_label} userHint={preset.hints?.user || undefined} />
           {preset.docs_url && (
             <a href={preset.docs_url} target="_blank" rel="noreferrer" className="w-fit text-[14px] font-semibold text-primary-text hover:underline">
               {preset.kind !== 'http' ? '연결 설정 안내' : '키는 어디서 받나요?'}

@@ -308,10 +308,16 @@ def test_transport_headers_cannot_be_configured(ws, cfg):
 
 
 @pytest.mark.parametrize("ip", ["64:ff9b::7f00:1", "64:ff9b::a9fe:a9fe", "::127.0.0.1", "2002:7f00:1::1",
-                                "2001:0:4136:e378:8000:63bf:3fff:fdd2", "::ffff:10.0.0.1", "0.0.0.0", "100.64.0.1"])
+                                "2001:0:4136:e378:8000:63bf:3fff:fdd2", "::ffff:10.0.0.1", "::ffff:0:a00:1", "0.0.0.0", "100.64.0.1"])
 def test_tunnelled_and_special_addresses_are_not_global(ip):
     import ipaddress
     assert not egress._global(ipaddress.ip_address(ip))
+
+
+@pytest.mark.parametrize("ip", ["64:ff9b::14c8:f5f5", "64:ff9b::808:808"])  # DNS64 answers for public IPv4
+def test_nat64_answers_for_public_ipv4_are_allowed(ip):
+    import ipaddress
+    assert egress._global(ipaddress.ip_address(ip))
 
 
 def test_trickling_server_hits_the_overall_deadline(ws, monkeypatch):

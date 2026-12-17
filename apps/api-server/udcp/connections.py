@@ -6,7 +6,9 @@ State changes go through state_machine.transition() (hard rule 4).
 """
 import base64
 import json
+import re
 import socket
+import ssl
 import threading
 import time
 import uuid
@@ -39,7 +41,7 @@ SENSITIVE = ("authorization", "cookie", "proxy-authorization", "x-api-key", "api
 FORBIDDEN = {"host", "content-length", "transfer-encoding", "connection", "te", "upgrade", "trailer", "expect",
              "keep-alive", "proxy-connection"}
 # Changing any of these sends the stored secret somewhere else, so the secret must be entered again (S1).
-SECRET_BOUND = ("endpoint", "header_name", "host", "port", "sslmode")
+SECRET_BOUND = ("endpoint", "header_name", "host", "port", "sslmode", "ca_pem")
 
 
 class Config(BaseModel):
@@ -53,6 +55,7 @@ class Config(BaseModel):
     sslmode: Literal["verify-full", "require", "disable"] | None = None
     bucket: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
     region: str | None = Field(default=None, pattern=r"^[a-z0-9-]{2,30}$")
+    ca_pem: str | None = Field(default=None, max_length=6000)  # a private CA for DB TLS (public data, not a secret)
 
 
 class SecretIn(BaseModel):
@@ -92,18 +95,20 @@ def _secret_dict(auth_type: str, s: SecretIn) -> dict:
 
 def _config(preset: dict, auth_type: str, c: Config) -> dict:
     out: dict = {}
+    d = preset.get("defaults", {})
     if preset.get("kind") == "s3":
         if not c.bucket:
             raise UdcpError("VAL.INVALID_INPUT", "bucket is required")
-        if c.test_path or c.header_name or c.headers or c.host or c.database or c.sslmode:
+        if c.test_path or c.header_name or c.headers or c.host or c.database or c.sslmode or c.ca_pem:
             raise UdcpError("VAL.INVALID_INPUT", "S3 connections take endpoint, bucket and region only")
-        out = {"bucket": c.bucket, "region": c.region or "us-east-1", "endpoint": None}
-        if c.endpoint:  # S3-compatible service; empty means AWS
-            u = urlsplit(c.endpoint)
+        out = {"bucket": c.bucket, "region": c.region or d.get("region") or "us-east-1", "endpoint": None}
+        endpoint = c.endpoint or d.get("endpoint")
+        if endpoint:  # S3-compatible service (a base path such as Supabase's /storage/v1/s3 is allowed); empty = AWS
+            u = urlsplit(endpoint)
             if u.scheme not in ("https", "http") or not u.hostname or u.username or u.password \
-                    or "?" in c.endpoint or "#" in c.endpoint or u.path.strip("/"):
-                raise UdcpError("VAL.INVALID_INPUT", "endpoint must be an http(s) base URL without path or credentials")
-            out["endpoint"] = c.endpoint.rstrip("/")
+                    or "?" in endpoint or "#" in endpoint or re.search(r"\.\.|%|\\|\s", u.path):
+                raise UdcpError("VAL.INVALID_INPUT", "endpoint must be an http(s) URL without credentials or query")
+            out["endpoint"] = endpoint.rstrip("/")
         return out
     if preset.get("kind") in ("postgres", "mysql"):
         mysql = preset["kind"] == "mysql"
@@ -111,10 +116,25 @@ def _config(preset: dict, auth_type: str, c: Config) -> dict:
             raise UdcpError("VAL.INVALID_INPUT", "host and database are required")
         if c.endpoint or c.test_path or c.header_name or c.headers or c.bucket or c.region:
             raise UdcpError("VAL.INVALID_INPUT", "database connections take host, port, database and sslmode only")
-        if mysql and c.sslmode not in (None, *dbprobe.MYSQL_SSLMODES):
+        sslmode = c.sslmode or d.get("sslmode") or "verify-full"
+        if mysql and sslmode not in dbprobe.MYSQL_SSLMODES:
             raise UdcpError("VAL.INVALID_INPUT", "MySQL supports sslmode verify-full or disable")
-        return {"host": c.host.lower(), "port": c.port or (3306 if mysql else 5432), "database": c.database,
-                "sslmode": c.sslmode or "verify-full"}
+        if d.get("port") == 0 and not c.port:  # services such as Aiven give every database its own port
+            raise UdcpError("VAL.INVALID_INPUT", "port is required for this service")
+        port = c.port or d.get("port") or (3306 if mysql else 5432)
+        out = {"host": c.host.lower(), "port": port, "database": c.database, "sslmode": sslmode}
+        if c.ca_pem:
+            pem = c.ca_pem.strip()
+            try:
+                if not pem.startswith("-----BEGIN CERTIFICATE-----"):
+                    raise ValueError
+                ssl.create_default_context(cadata=pem)
+            except (ValueError, ssl.SSLError):
+                raise UdcpError("VAL.INVALID_INPUT", "ca_pem must be PEM certificate(s)") from None
+            if sslmode == "disable":
+                raise UdcpError("VAL.INVALID_INPUT", "a CA certificate needs an encrypted connection")
+            out["ca_pem"] = pem
+        return out
     if preset["endpoint"] is None:  # custom_rest: user supplies endpoint and test path
         if not c.endpoint or not c.test_path:
             raise UdcpError("VAL.INVALID_INPUT", "endpoint and test_path are required")
@@ -231,7 +251,7 @@ def update(cid: uuid.UUID, body: ConnectionPatch, request: Request, ctx: TenantC
             if new != conn["config"]:
                 changes["config"] = new
                 rebound = any(new.get(k) != conn["config"].get(k) for k in SECRET_BOUND)
-                if conn["preset"] == "s3" and not new.get("endpoint"):  # on AWS, bucket and region pick the host
+                if PRESETS[conn["preset"]].get("kind") == "s3" and not new.get("endpoint"):  # on AWS, bucket and region pick the host
                     rebound |= any(new.get(k) != conn["config"].get(k) for k in ("bucket", "region"))
         if not changes:
             return _out(s.execute(text(LIST + " where c.id = :id"), {"id": cid}).mappings().one())

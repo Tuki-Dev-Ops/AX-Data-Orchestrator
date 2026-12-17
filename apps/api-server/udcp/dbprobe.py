@@ -7,6 +7,7 @@ import os
 import re
 import socket
 import ssl
+import tempfile
 import threading
 
 import psycopg
@@ -44,10 +45,18 @@ def probe(cfg: dict, secret: dict) -> None:
               passfile="/dev/null", application_name="udcp-connection-test",
               # The server must not pick cleartext/GSS auth; md5 only when the server's certificate was verified.
               require_auth="scram-sha-256,md5" if cfg["sslmode"] == "verify-full" else "scram-sha-256")
-    if cfg["sslmode"] == "verify-full":
-        kw["sslrootcert"] = "system"
     # A successful login proves the credentials. No query is sent: once logged in, only the server would bound it,
     # while connect_timeout bounds the whole login on our side.
+    if cfg.get("ca_pem"):  # private CA (Supabase, Aiven, ...): libpq takes it as a file
+        if cfg["sslmode"] == "require":  # say verify-ca outright instead of relying on libpq's implicit upgrade
+            kw["sslmode"] = "verify-ca"
+        with tempfile.NamedTemporaryFile("w", suffix=".pem") as f:
+            f.write(cfg["ca_pem"])
+            f.flush()
+            psycopg.connect(**kw, sslrootcert=f.name, autocommit=True).close()
+        return
+    if cfg["sslmode"] == "verify-full":
+        kw["sslrootcert"] = "system"
     psycopg.connect(**kw, autocommit=True).close()
 
 
@@ -99,7 +108,8 @@ class _MySQL(pymysql.connections.Connection):
 
 def probe_mysql(cfg: dict, secret: dict) -> None:
     ip = egress.pin(cfg["host"], cfg["port"], plain=cfg["sslmode"] == "disable")
-    tls = {"ssl_disabled": True} if cfg["sslmode"] == "disable" else {"ssl": ssl.create_default_context()}
+    tls = {"ssl_disabled": True} if cfg["sslmode"] == "disable" else \
+        {"ssl": ssl.create_default_context(cadata=cfg.get("ca_pem"))}  # a private CA replaces the system roots
     # We open the socket to the pinned IP ourselves (no second DNS lookup); TLS still checks the host name.
     sock = socket.create_connection((ip, cfg["port"]), timeout=5)
     killer = sock.dup()  # TLS wrapping detaches `sock`; a dup of the same connection can still shut it down

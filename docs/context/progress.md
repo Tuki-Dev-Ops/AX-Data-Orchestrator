@@ -444,3 +444,24 @@
   - Medium 2건 수정: 2xx라도 ListBucketResult가 없으면 연결로 치지 않는다(규칙 1). AWS에서 bucket·region을 바꾸면 키를 파기한다.
   - Low 수정: endpoint의 `?`·`#` 거부, RequestTimeTooSkewed 매핑.
   - 재검증: make test **138 PASS**.
+
+## (9-4) 2026-12-17 2b-5 무료 플랜 호환 서비스 프리셋 · 내부 DB 결정 · 사설 CA
+- 결정: ADR-0011. 내부 DB는 PostgreSQL 17을 유지한다. 사용자 소스는 서비스별이 아니라 프로토콜 계열(PG wire, MySQL wire, S3 API, HTTP)로 지원한다.
+- 프리셋 30종으로 확장. 실제 구현은 기존 PG, MySQL, S3 프로브를 재사용한다.
+  - PG 계열: Neon, Supabase, Aiven, CockroachDB, YugabyteDB.
+  - MySQL 계열: MariaDB, TiDB, Aiven.
+  - S3 계열: AWS, R2, B2, Tigris, GCS, Supabase Storage, Storj, OCI, Wasabi, MinIO.
+  - 프리셋마다 기본값(포트, sslmode, endpoint, region), 입력 힌트, 안내 문구를 둔다.
+- egress: DNS64/NAT64 환경에서 `64:ff9b::/96`은 내장된 IPv4로 판정한다. 그전에는 AWS, Tigris, Storj, GitHub가 막혀 있었다.
+- 사설 CA(ca_pem, 6000자 이하): PG는 임시 파일을 쓰고, require일 때 verify-ca로 명시한다. MySQL은 cadata를 쓴다. CA를 바꾸면 비밀번호를 파기한다.
+- 검증
+  - make test **151 PASS**, 0 SKIPPED.
+  - 실제 잘못된 키로 6개 S3 서비스(AWS, B2, GCS, Tigris, Storj, OCI)를 호출해 모두 AUTH_FAILED를 받았다.
+  - 브라우저 E2E로 Supabase 폼(5432, 암호화만, 풀러 안내, CA 입력란)과 GCS 폼(endpoint와 auto 리전 자동 채움)을 확인했다.
+- 미검증
+  - R2, Wasabi 실제 호출: 이 네트워크에서는 R2는 실제 계정이 있어야 하고, Wasabi는 DNS가 실패한다.
+  - Neon, Supabase 같은 실제 외부 DB 로그인: 프로토콜만 로컬 PG와 MySQL로 검증했다.
+- 보안 리뷰: Critical·High 없음.
+  - Medium 수정: SIIT `::ffff:0:0:0/96`을 터널 범위에 추가했다.
+  - Low 수정: CA가 있으면 verify-ca를 명시한다. S3 endpoint 경로에서 `..`, `%`, `\`, 공백을 거부한다.
+- 다음: 2b-6 Redis, MongoDB, ClickHouse. 2b-7 SQL Server, Oracle, Elasticsearch/OpenSearch.

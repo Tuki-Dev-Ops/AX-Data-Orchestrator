@@ -21,8 +21,11 @@ logging.getLogger("httpcore").setLevel(logging.WARNING)
 MAX_BODY = 64 * 1024
 TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 DEADLINE = 15.0  # wall clock for the whole exchange; per-read timeouts alone let a trickling server hold a worker
-# IPv6 ranges that embed or tunnel to IPv4 (NAT64, IPv4-compatible, 6to4, Teredo): their IPv4 part could be private.
-TUNNELS = [ipaddress.ip_network(n) for n in ("64:ff9b::/96", "64:ff9b:1::/48", "::/96", "2002::/16", "2001::/32")]
+# IPv6 ranges that embed or tunnel to IPv4 (local NAT64, IPv4-compatible, SIIT, 6to4, Teredo): their IPv4 part could be private.
+TUNNELS = [ipaddress.ip_network(n) for n in ("64:ff9b:1::/48", "::/96", "::ffff:0:0:0/96", "2002::/16", "2001::/32")]
+# Well-known NAT64 prefix (RFC 6052): DNS64 networks answer with these. RFC 6052 forbids embedding non-global IPv4
+# here, and we still check the embedded address, so a NAT64 answer is judged exactly like the IPv4 it stands for.
+NAT64 = ipaddress.ip_network("64:ff9b::/96")
 
 
 class Blocked(Exception):
@@ -43,6 +46,8 @@ def _global(ip: ipaddress._BaseAddress) -> bool:
     if isinstance(ip, ipaddress.IPv6Address):
         if ip.ipv4_mapped:
             ip = ip.ipv4_mapped
+        elif ip in NAT64:
+            ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
         elif any(ip in n for n in TUNNELS):
             return False
     return ip.is_global and not ip.is_multicast

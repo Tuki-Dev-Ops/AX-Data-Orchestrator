@@ -5,7 +5,7 @@ import { WorldMap } from './WorldMap'
 
 type Props = { signedIn: boolean; onStart: () => void; onLogin: () => void }
 
-const SERVICES = ['REST API 직접 입력', 'PostgreSQL', 'MySQL', 'S3 호환 저장소', 'Anthropic', 'OpenAI', 'Google Gemini', 'GitHub', 'Notion', 'Slack', 'Stripe', 'Firecrawl', 'Bright Data']
+const SERVICES = ['REST API 직접 입력', 'PostgreSQL', 'MySQL', 'MariaDB', 'Neon', 'Supabase', 'TiDB Cloud', 'CockroachDB', 'YugabyteDB', 'Aiven', 'AWS S3', 'Cloudflare R2', 'Backblaze B2', 'Google Cloud Storage', 'Tigris', 'Storj', 'Oracle Object Storage', 'MinIO', 'Anthropic', 'OpenAI', 'Google Gemini', 'GitHub', 'Notion', 'Slack', 'Stripe', 'Firecrawl', 'Bright Data']
 const SOON = ['GraphQL', '웹훅', 'MCP']
 
 export function Landing({ signedIn, onStart, onLogin }: Props) {

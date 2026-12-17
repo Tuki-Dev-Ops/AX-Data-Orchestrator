@@ -241,3 +241,47 @@ def test_mysql_login_size_is_capped():
     conn = _MySQL.__new__(_MySQL)
     with pytest.raises(UnsafeAuth):
         conn._read_bytes(MYSQL_MAX_LOGIN_BYTES + 1)
+
+
+
+def _self_signed_pem() -> str:
+    from datetime import datetime, timedelta, timezone
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "udcp test CA")])
+    now = datetime.now(timezone.utc)
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(1).not_valid_before(now).not_valid_after(now + timedelta(days=1))
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True).sign(key, hashes.SHA256()))
+    return cert.public_bytes(serialization.Encoding.PEM).decode()
+
+
+def test_private_ca_is_validated_stored_and_binds_the_password(ws):
+    owner, tid = ws
+    base = {"preset": "aiven_pg", "name": "ca-" + os.urandom(3).hex(), "secret": {"username": "u", "password": "p"}}
+    cfg = {"host": "pg-x.aivencloud.com", "database": "defaultdb"}
+    r = client.post("/api/v1/connections", headers=h(owner, tid), json=base | {"config": cfg})
+    assert r.json()["error_code"] == "VAL.INVALID_INPUT"  # Aiven gives every service its own port
+    r = client.post("/api/v1/connections", headers=h(owner, tid),
+                    json=base | {"config": cfg | {"port": 12345, "ca_pem": "not a cert"}})
+    assert r.json()["error_code"] == "VAL.INVALID_INPUT"
+    pem = _self_signed_pem()
+    c = client.post("/api/v1/connections", headers=h(owner, tid),
+                    json=base | {"config": cfg | {"port": 12345, "ca_pem": pem}}).json()
+    assert c["config"]["sslmode"] == "require" and c["config"]["ca_pem"].startswith("-----BEGIN CERTIFICATE-----")
+    r = client.patch(f"/api/v1/connections/{c['id']}", headers=h(owner, tid),
+                     json={"config": cfg | {"port": 12345, "ca_pem": _self_signed_pem()}})
+    assert r.json()["state"] == "NOT_CONFIGURED"  # trusting another CA could let someone else answer: key destroyed
+
+
+def test_private_ca_with_require_asks_libpq_for_verify_ca(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(dbprobe.egress, "pin", lambda *a, **k: "203.0.113.7")
+    monkeypatch.setattr(dbprobe.psycopg, "connect", lambda **kw: seen.update(kw) or type("C", (), {"close": lambda s: None})())
+    dbprobe.probe({"host": "db.example.com", "port": 5432, "database": "d", "sslmode": "require",
+                   "ca_pem": _self_signed_pem()}, {"username": "u", "password": "p"})
+    assert seen["sslmode"] == "verify-ca" and seen["sslrootcert"].endswith(".pem")
+    assert seen["require_auth"] == "scram-sha-256"
