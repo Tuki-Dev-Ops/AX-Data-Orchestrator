@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-16T13:30:55+00:00",
+  "generatedAt": "2026-12-17T00:00:00+00:00",
   "title": "Design System: UDCP",
   "extensions": {
     "colorMeta": {
@@ -296,17 +296,12 @@
       {
         "name": "pin-lift",
         "value": "0 1px 2px rgb(0 23 51 / 0.06), 0 6px 16px rgb(0 23 51 / 0.08)",
-        "purpose": "Globe marker pills."
+        "purpose": "Map marker pills."
       },
       {
         "name": "node-lift",
         "value": "drop-shadow(0 3px 6px rgb(0 23 51 / 0.07))",
         "purpose": "Flow canvas nodes (SVG filter); 0 2px 8px rgba(0,23,51,0.06) on mobile boxes."
-      },
-      {
-        "name": "globe-float",
-        "value": "drop-shadow(0 40px 60px rgb(42 109 230 / 0.16)) drop-shadow(0 2px 4px rgb(0 23 51 / 0.08))",
-        "purpose": "The globe canvas only."
       },
       {
         "name": "dialog",
@@ -323,7 +318,7 @@
       {
         "name": "pin-reveal",
         "value": "240ms cubic-bezier(0.23, 1, 0.32, 1)",
-        "purpose": "Globe pin opacity and blur as markers turn toward or away."
+        "purpose": "Map pin opacity and blur following marker visibility."
       },
       {
         "name": "flow-dot",
@@ -331,19 +326,29 @@
         "purpose": "Blue dots travelling flow connectors."
       },
       {
-        "name": "globe-pulse",
-        "value": "2.4s cycle, pulse covers 42% of arc",
-        "purpose": "Blue pulses along globe arcs toward the hub."
+        "name": "map-pulse",
+        "value": "3.2s per crossing, pulse covers 30% of arc, routes offset by 0.31 cycle",
+        "purpose": "Blue pulses along map arcs toward the hub; the hub marker swells from 0.05 to 0.075 as one lands."
       },
       {
-        "name": "globe-sway",
-        "value": "±0.45 rad, sin(t/7000); drag offset decays ×0.96 per frame",
-        "purpose": "Idle globe motion and drag spring-back."
+        "name": "hub-ping",
+        "value": "1.8s cubic-bezier(0, 0, 0.2, 1) infinite, scale to 2.8 and fade",
+        "purpose": "Ring leaving the dot in the hub pill."
+      },
+      {
+        "name": "scroll-reveal",
+        "value": "700ms cubic-bezier(0.23, 1, 0.32, 1), 18px rise and 6px blur, 90ms stagger by --i; .rv 520ms / 110ms; .rv-draw 600ms; .step-rule 900ms",
+        "purpose": "One-shot entrance of data-reveal blocks, flow nodes, connector draw-in and step rules."
+      },
+      {
+        "name": "marquee",
+        "value": "42s linear infinite, paused on hover",
+        "purpose": "Live-connector service tags drifting past."
       },
       {
         "name": "reduced-motion",
         "value": "prefers-reduced-motion: reduce",
-        "purpose": "All animations and transitions removed; globe still, arcs drawn fully; flow dots hidden."
+        "purpose": "All animations and transitions removed; map still with arcs drawn fully and hub at rest; hub ping and flow dots hidden; reveals shown in place; marquee wraps as a static list."
       }
     ],
     "breakpoints": [
@@ -411,10 +416,10 @@
       "css": ".ds-nav{display:grid;gap:2px;width:240px;font-family:\"Pretendard Variable\", Pretendard, system-ui, sans-serif} .ds-nav-item{display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;border-radius:12px;font-size:15px;font-weight:600;color:#4e5968;text-decoration:none;transition:background-color 150ms,color 150ms} .ds-nav-item svg{width:20px;height:20px} .ds-nav-item:hover{background:#f9fafb;color:#191f28} .ds-nav-item.is-active{background:#f2f4f6;color:#191f28} .ds-nav-item.is-active svg{color:#2a6de6} .ds-nav-item:focus-visible{outline:2px solid #2a6de6;outline-offset:2px}"
     },
     {
-      "name": "Globe Pin",
+      "name": "Map Pin",
       "kind": "custom",
       "refersTo": "globe-pin",
-      "description": "White pill anchored to a globe marker: source name plus what it holds, or 곧 열려요 when not live.",
+      "description": "White pill anchored to a map marker: source name plus what it holds, or 곧 열려요 when not live.",
       "html": "<span class=\"ds-pin\"><b>PostgreSQL</b><span>곧 열려요</span></span> <span class=\"ds-pin ds-pin-hub\"><i></i>내 데이터 플랫폼</span>",
       "css": ".ds-pin{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:#fff;font-family:\"Pretendard Variable\", Pretendard, system-ui, sans-serif;font-size:13px;font-weight:500;white-space:nowrap;box-shadow:0 1px 2px rgb(0 23 51 / 0.06),0 6px 16px rgb(0 23 51 / 0.08)} .ds-pin b{color:#191f28} .ds-pin span{color:#646e7b} .ds-pin-hub{font-weight:700;color:#191f28} .ds-pin-hub i{width:8px;height:8px;border-radius:50%;background:#2a6de6}"
     },
@@ -422,20 +427,20 @@
       "name": "Flow Node",
       "kind": "custom",
       "refersTo": "flow-node",
-      "description": "n8n-style source node on the dotted flow canvas, with a rounded-elbow connector.",
-      "html": "<div class=\"ds-flow\"><div class=\"ds-node\"><span class=\"ds-node-tag\">API</span><div><b>결제 API</b><small class=\"ok\">연결됨</small></div></div><svg width=\"80\" height=\"64\" viewBox=\"0 0 80 64\"><path d=\"M0 12 H30 Q40 12 40 22 V42 Q40 52 50 52 H80\" fill=\"none\" stroke=\"#b0b8c1\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></div>",
+      "description": "n8n-style source node on the dotted flow canvas, with a 14px rounded-elbow connector.",
+      "html": "<div class=\"ds-flow\"><div class=\"ds-node\"><span class=\"ds-node-tag\">API</span><div><b>결제 API</b><small class=\"ok\">연결됨</small></div></div><svg width=\"80\" height=\"64\" viewBox=\"0 0 80 64\"><path d=\"M0 12 H26 Q40 12 40 26 V38 Q40 52 54 52 H80\" fill=\"none\" stroke=\"#c5ccd3\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></div>",
       "css": ".ds-flow{display:flex;align-items:flex-start;padding:24px;border-radius:32px;background:#f9fafb radial-gradient(circle,#d1d6db 1.2px,transparent 1.3px) 0 0/20px 20px;font-family:\"Pretendard Variable\", Pretendard, system-ui, sans-serif} .ds-node{display:flex;align-items:center;gap:12px;width:180px;padding:14px;border-radius:16px;background:#fff;box-shadow:0 3px 12px rgb(0 23 51 / 0.07)} .ds-node-tag{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:#f2f4f6;font-size:12px;font-weight:700;color:#4e5968} .ds-node b{display:block;font-size:16px;color:#191f28} .ds-node small{font-size:13px;font-weight:600;color:#646e7b} .ds-node small.ok{color:#08764a}"
     }
   ],
   "narrative": {
     "northStar": "The Quiet Control Room",
-    "overview": "UDCP is a white room with one blue signal. Data from APIs, databases and file stores all over the world travels into one platform, and the interface stays calm while it does: white ground, cool grey fields, near-black ink, and a single blue that only ever means data in motion or the next action. The restraint is Toss-like: large confident buttons, soft generous corners, Korean set tight in Pretendard, short 해요체 sentences.\n\nThe system has two modes on one palette. **Persuade** (the public landing) carries one authored moment, a lit white dotted globe rising from the bottom of the first viewport with blue arcs pulsing into the 내 데이터 플랫폼 marker, plus an n8n-style flow diagram of rounded nodes joined by right-angle connectors that explains the product. **Operate** (the console) is the same world with the spectacle removed: a white sidebar on a grey-50 canvas, white 24px cards, chips that report real state.\n\nEverything that is sample content is labelled 예시, and everything not yet built is labelled 곧 열려요. Those labels are part of the visual language: grey chips, dashed outlines, sub-grey text.",
+    "overview": "UDCP is a white room with one blue signal. Data from APIs, databases and file stores all over the world travels into one platform, and the interface stays calm while it does: white ground, cool grey fields, near-black ink, and a single blue that only ever means data in motion or the next action. The restraint is Toss-like: large confident buttons, soft generous corners, Korean set tight in Pretendard, short 해요체 sentences.\n\nThe system has two modes on one palette. **Persuade** (the public landing) carries one authored moment, a flat dotted world map behind the hero with blue pulses running great-circle arcs into the 내 데이터 플랫폼 hub in Seoul, plus an n8n-style flow diagram of rounded nodes joined by right-angle connectors that explains the product. Everything below the hero arrives once, as you scroll: blocks rise into view and flow connectors draw in. **Operate** (the console) is the same world with the spectacle removed: a white sidebar on a grey-50 canvas, white 24px cards, chips that report real state.\n\nEverything that is sample content is labelled 예시, and everything not yet built is labelled 곧 열려요. Those labels are part of the visual language: grey chips, dashed outlines, sub-grey text.",
     "keyCharacteristics": [
       "White and grey-50 grounds, ink text, one blue accent",
       "Pretendard Variable, bold headings with negative tracking",
       "Three button sizes (56 / 48 / 36px) with radius scaling to size",
       "Flat surfaces; soft navy-tinted shadows only on floating things",
-      "One authored motion moment (the globe); everything else is static or a 150ms state change",
+      "One authored motion moment (the hero map's arc pulses); everything else is a one-shot scroll reveal, the service marquee, the flow dots, or a 150-240ms state change",
       "Reduced motion fully honoured"
     ],
     "rules": [
@@ -456,30 +461,35 @@
       },
       {
         "name": "The Flat Field Rule",
-        "body": "Cards, buttons, chips and inputs carry no shadow. If it sits in the page, it is flat; only the globe, its pins, flow nodes and dialogs float.",
+        "body": "Cards, buttons, chips and inputs carry no shadow. If it sits in the page, it is flat; only the map pins, flow nodes and dialogs float.",
         "section": "elevation"
       },
       {
         "name": "The Radius Follows Size Rule",
         "body": "Larger elements get larger corners; never put a 24px radius on a 36px button or a 10px radius on a card.",
         "section": "shapes"
+      },
+      {
+        "name": "The Route Rule",
+        "body": "Pick source points whose great circle to Seoul stays clear of the poles and of Seoul's antipode; those routes tear on the flat projection. The bottom mask fades early so the Antarctic sliver never shows.",
+        "section": "components"
       }
     ],
     "dos": [
       "**Do** use the three button sizes exactly (56 / 48 / 36px) with their paired radii.",
       "**Do** keep Signal Blue for the primary action and moving data only.",
-      "**Do** keep globe pin notes qualitative (what the data is, or 곧 열려요 for planned sources), never numeric.",
+      "**Do** keep map pin notes qualitative (what the data is, or 곧 열려요 for planned sources), never numeric.",
       "**Do** label sample content 예시 and unbuilt features 곧 열려요 with grey chips or dashed outlines.",
-      "**Do** honour reduced motion: the globe stops rotating, arcs draw fully, flow dots disappear, and all transitions are removed.",
+      "**Do** honour reduced motion: the map stops animating with arcs drawn fully and the hub at rest; the hub ping, flow dots and marquee stop (the marquee wraps as a static list); revealed blocks show in place; all transitions are removed.",
       "**Do** tint every shadow navy (`rgb(0 23 51)`) and keep it soft.",
       "**Do** set Korean with `word-break: keep-all` and negative tracking."
     ],
     "donts": [
-      "**Don't** use gradients, glass panels, or a dark hero.",
+      "**Don't** use gradient fills, glass panels, or a dark hero; gradients appear only as alpha masks (the hero map and marquee edge fades).",
       "**Don't** add shadows to cards, buttons, chips or inputs.",
       "**Don't** introduce a second accent hue; status colours are for status only.",
-      "**Don't** add a second authored motion moment beside the globe; other motion is a 150-240ms state change.",
-      "**Don't** draw flow connectors as free curves or diagonals; they run at right angles and only the elbows are rounded (10px).",
+      "**Don't** add a second authored motion moment beside the hero map; other motion is a one-shot scroll reveal, the service marquee, the flow dots, or a 150-240ms state change.",
+      "**Don't** draw flow connectors as free curves or diagonals; they run at right angles, only the elbows are rounded (14px), and each ends on a port ring.",
       "**Don't** mark anything 연결됨 or green unless a real call passed."
     ]
   }
