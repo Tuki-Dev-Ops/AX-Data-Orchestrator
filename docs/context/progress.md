@@ -465,3 +465,17 @@
   - Medium 수정: SIIT `::ffff:0:0:0/96`을 터널 범위에 추가했다.
   - Low 수정: CA가 있으면 verify-ca를 명시한다. S3 endpoint 경로에서 `..`, `%`, `\`, 공백을 거부한다.
 - 다음: 2b-6 Redis, MongoDB, ClickHouse. 2b-7 SQL Server, Oracle, Elasticsearch/OpenSearch.
+
+## (9-5) 2026-12-17 브랜드 Nexus · 공개 사이트를 페이지별로 분리
+- 이름: 제품 브랜드를 **Nexus**로 바꿨다(사용자 지정). 코드, DB 역할, realm id는 내부 이름 `udcp`를 그대로 쓴다.
+  - Keycloak realm displayName과 메일 발신자 이름을 Nexus로 바꿨다(realm-udcp.json, 로컬 realm).
+- 로고: N 한 획이 출발 노드(왼쪽 아래)에서 도착 노드(오른쪽 위)로 이어지는 마크를 블루 그라데이션 타일 위에 올렸다.
+  - 워드마크는 Pretendard Bold(OFL)를 윤곽선 path로 변환했다. 텍스트 노드는 없다.
+  - 파일: lib/icons.tsx(Logo, Wordmark), public/favicon.svg, public/brand/nexus-{mark,logo}.svg.
+- 공개 사이트를 경로별 페이지로 나눴다(pages/site/*, Landing.tsx가 경로에 따라 페이지를 고른다).
+  - `/` 홈, `/services/connect` 데이터 연결, `/services/agent` AI Agent(곧 열려요), `/services/automation` 데이터 가공 자동화(곧 열려요), `/integrations` 연결 서비스, `/security` 보안, 그 밖의 경로는 404.
+  - 헤더: 서비스 드롭다운(데이터 연결 · AI Agent · 데이터 가공 자동화), 연결 서비스, 보안. 모바일 메뉴가 있다.
+  - 푸터: 4열(브랜드 · 서비스 · 알아보기 · 시작하기)과 하단 바.
+  - 연결 서비스 섹션: 카테고리 아이콘과 연결 방식을 표시한 타일을 두 줄 마키로 반대 방향으로 흘리고, 곧 열려요 목록을 둔다.
+- 규칙 1: 준비 중인 기능에는 모두 '곧 열려요'를 붙였다. 연결 서비스 문구는 "연결 방식을 실제 서버로 검증"으로 한정했다(R2, Wasabi, 호스팅 DB는 서비스별 실제 호출 미검증).
+- 검증: tsc와 vite build 통과, oxlint 신규 경고 0. 브라우저에서 1440px(홈, 드롭다운, AI Agent, 데이터 연결)과 390px(모바일 메뉴, 연결 서비스)를 확인했고 가로 넘침은 없었다.

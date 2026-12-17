@@ -1,6 +1,6 @@
 {
   "realm": "udcp",
-  "displayName": "UDCP",
+  "displayName": "Nexus",
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": false,
@@ -23,7 +23,7 @@
   "internationalizationEnabled": true,
   "supportedLocales": ["ko", "en"],
   "defaultLocale": "ko",
-  "smtpServer": {"host": "mailpit", "port": "1025", "from": "no-reply@udcp.local", "fromDisplayName": "UDCP"},
+  "smtpServer": {"host": "mailpit", "port": "1025", "from": "no-reply@udcp.local", "fromDisplayName": "Nexus"},
   "clients": [
     {
       "clientId": "udcp-console",

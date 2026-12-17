@@ -70,7 +70,7 @@ export function Console({ path }: { path: string }) {
   return (
     <div className="flex min-h-screen bg-grey-50">
       <aside className="sticky top-0 hidden h-screen w-[264px] shrink-0 flex-col border-r border-grey-100 bg-white md:flex">
-        <a href="/" className="flex h-[72px] items-center px-6" aria-label="UDCP 홈"><Wordmark /></a>
+        <a href="/" className="flex h-[72px] items-center px-6" aria-label="Nexus 홈"><Wordmark /></a>
         {me && me.memberships.length > 0 && (
           <div className="px-4 pb-3">
             <label className="sr-only" htmlFor="ws">워크스페이스</label>

@@ -1,5 +1,5 @@
 ---
-name: UDCP
+name: Nexus
 description: A quiet white control room where data from anywhere arrives in one platform.
 colors:
   primary: "#2a6de6"

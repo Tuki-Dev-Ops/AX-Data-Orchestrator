@@ -30,7 +30,7 @@ Keys and data are handled like infrastructure, not a chat toy: per-version envel
 - Never mark an unconnected feature as connected; mock or sample content is labelled as such.
 
 ## Brand Commitments
-- Name: UDCP. Logo: the in-repo SVG mark (two nodes merging into one), `apps/control-center/src/lib/icons.tsx`.
+- Name: **Nexus** (product brand, 2026-12-17; the codebase, DB roles and realm id keep the internal name `udcp`). Logo: an N drawn as one route from a source node to a destination node, wordmark in Pretendard Bold outlined to paths. Source of truth: `apps/control-center/src/lib/icons.tsx`; files in `apps/control-center/public/brand/`.
 - Visual direction pinned by the user: white theme, Toss-like restraint in font, colour, button size and spacing; n8n-style explanation of how data flows; a hero that conveys managing the world's data (3D globe or video); must not look AI-generated.
 - Voice: Toss-style 해요체, short sentences, plain words.
 
