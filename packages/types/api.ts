@@ -309,6 +309,10 @@ export interface components {
             database?: string | null;
             /** Sslmode */
             sslmode?: ("verify-full" | "require" | "disable") | null;
+            /** Bucket */
+            bucket?: string | null;
+            /** Region */
+            region?: string | null;
         };
         /** ConnectionIn */
         ConnectionIn: {

@@ -50,7 +50,7 @@ export function Sources({ tenant, role }: { tenant: string; role: Role }) {
       {list && list.length === 0 ? (
         <Card className="py-16 text-center">
           <p className="text-[19px] font-bold">아직 연결한 데이터가 없어요</p>
-          <p className="mt-2 text-[15px] text-sub">API나 PostgreSQL·MySQL을 연결하면 한곳에 모아 원하는 표로 가공할 수 있어요. 다른 데이터베이스와 파일 저장소는 곧 열려요.</p>
+          <p className="mt-2 text-[15px] text-sub">API, PostgreSQL·MySQL, S3 호환 저장소를 연결하면 한곳에 모아 원하는 표로 가공할 수 있어요.</p>
           {canEdit && <button className={`${btn('primary', 'lg')} mt-8`} onClick={() => setAdding(true)}>첫 데이터 연결하기</button>}
         </Card>
       ) : (
@@ -122,15 +122,15 @@ export function Sources({ tenant, role }: { tenant: string; role: Role }) {
 
 type Secret = { value?: string; username?: string; password?: string }
 
-function SecretFields({ auth, label, placeholder, value, onChange }:
-  { auth: AuthType; label: string; placeholder: string; value: Secret; onChange: (s: Secret) => void }) {
+function SecretFields({ auth, label, placeholder, value, onChange, userLabel }:
+  { auth: AuthType; label: string; placeholder: string; value: Secret; onChange: (s: Secret) => void; userLabel?: string | null }) {
   const common = { className: input, autoComplete: 'off', spellCheck: false, required: true }
   if (auth === 'none') return null
   if (auth === 'basic') {
     return (
       <>
-        <Field label="아이디"><input {...common} autoComplete="off" value={value.username ?? ''} onChange={(e) => onChange({ ...value, username: e.target.value })} /></Field>
-        <Field label="비밀번호"><input {...common} type="password" autoComplete="new-password" value={value.password ?? ''} onChange={(e) => onChange({ ...value, password: e.target.value })} /></Field>
+        <Field label={userLabel ?? '아이디'}><input {...common} autoComplete="off" value={value.username ?? ''} onChange={(e) => onChange({ ...value, username: e.target.value })} /></Field>
+        <Field label={userLabel ? label : '비밀번호'} hint={userLabel ? '저장한 뒤에는 다시 보여 드리지 않아요.' : undefined}><input {...common} type="password" autoComplete="new-password" value={value.password ?? ''} onChange={(e) => onChange({ ...value, password: e.target.value })} /></Field>
       </>
     )
   }
@@ -150,6 +150,7 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
   const [secret, setSecret] = useState<Secret>({})
   const [cfg, setCfg] = useState({ endpoint: '', test_path: '/', header_name: 'X-API-Key' })
   const [db, setDb] = useState({ host: '', port: '5432', database: '', sslmode: 'verify-full' })
+  const [s3, setS3] = useState({ endpoint: '', bucket: '', region: 'ap-northeast-2' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
 
@@ -162,7 +163,9 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
     setBusy(true)
     setError(null)
     try {
-      const config = preset.kind !== 'http'
+      const config = preset.kind === 's3'
+        ? { bucket: s3.bucket, region: s3.region, ...(s3.endpoint ? { endpoint: s3.endpoint } : {}) }
+        : preset.kind !== 'http'
         ? { ...db, port: Number(db.port) }
         : preset.custom
           ? { endpoint: cfg.endpoint, test_path: cfg.test_path, ...(auth === 'api_key' ? { header_name: cfg.header_name } : {}) }
@@ -222,7 +225,20 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
               )}
             </>
           )}
-          {preset.kind !== 'http' && (
+          {preset.kind === 's3' && (
+            <>
+              <Field label="버킷 이름">
+                <input className={input} value={s3.bucket} spellCheck={false} onChange={(e) => setS3({ ...s3, bucket: e.target.value })} required pattern="^[a-z0-9][a-z0-9.\-]{1,61}[a-z0-9]$" />
+              </Field>
+              <Field label="리전" hint="AWS가 아니면 서비스가 안내한 값을 적어 주세요.">
+                <input className={input} value={s3.region} spellCheck={false} onChange={(e) => setS3({ ...s3, region: e.target.value })} required pattern="^[a-z0-9\-]{2,30}$" />
+              </Field>
+              <Field label="엔드포인트 (선택)" hint="AWS S3면 비워 두세요. 다른 S3 호환 서비스는 기본 주소를 적어 주세요.">
+                <input className={input} type="url" placeholder="https://s3.example.com" value={s3.endpoint} onChange={(e) => setS3({ ...s3, endpoint: e.target.value })} />
+              </Field>
+            </>
+          )}
+          {(preset.kind === 'postgres' || preset.kind === 'mysql') && (
             <>
               <div className="grid grid-cols-[1fr_7rem] gap-3">
                 <Field label="호스트" hint="데이터베이스 서버 주소예요.">
@@ -245,7 +261,7 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
               </Field>
             </>
           )}
-          <SecretFields auth={auth} label={preset.key_label} placeholder={preset.key_placeholder} value={secret} onChange={setSecret} />
+          <SecretFields auth={auth} label={preset.key_label} placeholder={preset.key_placeholder} value={secret} onChange={setSecret} userLabel={preset.user_label} />
           {preset.docs_url && (
             <a href={preset.docs_url} target="_blank" rel="noreferrer" className="w-fit text-[14px] font-semibold text-primary-text hover:underline">
               {preset.kind !== 'http' ? '연결 설정 안내' : '키는 어디서 받나요?'}

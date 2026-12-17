@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from . import dbprobe, egress, vault
+from . import dbprobe, egress, s3probe, vault
 from .audit import record, require_role
 from .auth import Principal, TenantCtx, principal, tenant
 from .config import APP_ENV
@@ -51,6 +51,8 @@ class Config(BaseModel):
     port: int | None = Field(default=None, ge=1, le=65535)
     database: str | None = Field(default=None, min_length=1, max_length=63)
     sslmode: Literal["verify-full", "require", "disable"] | None = None
+    bucket: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
+    region: str | None = Field(default=None, pattern=r"^[a-z0-9-]{2,30}$")
 
 
 class SecretIn(BaseModel):
@@ -90,11 +92,24 @@ def _secret_dict(auth_type: str, s: SecretIn) -> dict:
 
 def _config(preset: dict, auth_type: str, c: Config) -> dict:
     out: dict = {}
+    if preset.get("kind") == "s3":
+        if not c.bucket:
+            raise UdcpError("VAL.INVALID_INPUT", "bucket is required")
+        if c.test_path or c.header_name or c.headers or c.host or c.database or c.sslmode:
+            raise UdcpError("VAL.INVALID_INPUT", "S3 connections take endpoint, bucket and region only")
+        out = {"bucket": c.bucket, "region": c.region or "us-east-1", "endpoint": None}
+        if c.endpoint:  # S3-compatible service; empty means AWS
+            u = urlsplit(c.endpoint)
+            if u.scheme not in ("https", "http") or not u.hostname or u.username or u.password \
+                    or "?" in c.endpoint or "#" in c.endpoint or u.path.strip("/"):
+                raise UdcpError("VAL.INVALID_INPUT", "endpoint must be an http(s) base URL without path or credentials")
+            out["endpoint"] = c.endpoint.rstrip("/")
+        return out
     if preset.get("kind") in ("postgres", "mysql"):
         mysql = preset["kind"] == "mysql"
         if not c.host or not c.database:
             raise UdcpError("VAL.INVALID_INPUT", "host and database are required")
-        if c.endpoint or c.test_path or c.header_name or c.headers:
+        if c.endpoint or c.test_path or c.header_name or c.headers or c.bucket or c.region:
             raise UdcpError("VAL.INVALID_INPUT", "database connections take host, port, database and sslmode only")
         if mysql and c.sslmode not in (None, *dbprobe.MYSQL_SSLMODES):
             raise UdcpError("VAL.INVALID_INPUT", "MySQL supports sslmode verify-full or disable")
@@ -216,6 +231,8 @@ def update(cid: uuid.UUID, body: ConnectionPatch, request: Request, ctx: TenantC
             if new != conn["config"]:
                 changes["config"] = new
                 rebound = any(new.get(k) != conn["config"].get(k) for k in SECRET_BOUND)
+                if conn["preset"] == "s3" and not new.get("endpoint"):  # on AWS, bucket and region pick the host
+                    rebound |= any(new.get(k) != conn["config"].get(k) for k in ("bucket", "region"))
         if not changes:
             return _out(s.execute(text(LIST + " where c.id = :id"), {"id": cid}).mappings().one())
         s.execute(text("update platform.connections set name = coalesce(:n, name), "
@@ -356,6 +373,14 @@ def test(cid: uuid.UUID, request: Request, ctx: TenantCtx = Depends(tenant)):
             exc = e
         del secret
         state, code = (dbprobe.classify_mysql if mysql else dbprobe.classify)(exc)
+    elif preset.get("kind") == "s3":
+        try:
+            reply = s3probe.probe(conn["config"], secret)
+            status, body = reply.status, reply.body
+        except Exception as e:  # classified below; message never returned (may contain hostnames/IPs)
+            exc = e
+        del secret
+        state, code = classify(preset, None, b"", exc) if exc else s3probe.classify(status, body)
     else:
         url, headers = _request(conn, secret)
         del secret

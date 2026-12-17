@@ -2,12 +2,12 @@ import createGlobe, { type Arc } from 'cobe'
 import { useEffect, useRef, type CSSProperties } from 'react'
 
 // Illustration: sources around the world feeding one data platform, drawn as a flat dotted world map (cobe, flatten: 1).
-// Pins carry no figures; connectors not live yet say 곧 열려요.
+// Pins carry no figures; a connector that is not live yet would say 곧 열려요.
 const HUB: [number, number] = [37.5665, 126.978]
 const SOURCES = [
   { id: 'api', name: 'REST API', note: '결제 데이터', at: [19.4326, -99.1332] }, // routes avoid the poles and Seoul's antipode: those great circles tear on the flat map
   { id: 'db', name: 'PostgreSQL', note: '데이터베이스', at: [-33.8688, 151.2093] },
-  { id: 'file', name: 'S3', note: '곧 열려요', at: [-12.0464, -77.0428] },
+  { id: 'file', name: 'S3', note: '파일 저장소', at: [-12.0464, -77.0428] },
   { id: 'a', at: [37.7749, -122.4194] },
   { id: 'b', at: [1.3521, 103.8198] },
   { id: 'c', at: [51.5072, -0.1276] },

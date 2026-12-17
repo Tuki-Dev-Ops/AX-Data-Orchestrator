@@ -1312,6 +1312,30 @@
        }
       ],
       "title": "Sslmode"
+     },
+     "bucket": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bucket"
+     },
+     "region": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z0-9-]{2,30}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region"
      }
     },
     "type": "object",

@@ -1,4 +1,4 @@
-"""Provider presets: HTTP APIs checked with one authenticated GET (2a), and kind="postgres"/"mysql" checked by logging in (2b).
+"""Provider presets: HTTP APIs checked with one authenticated GET (2a), and kind="postgres"/"mysql" checked by logging in, kind="s3" by one signed list request (2b).
 
 Presets hold no credentials. Endpoints and test paths follow each provider's public API docs (docs_url).
 Header names that carry credentials are fixed here, never taken from user config (S7).
@@ -38,6 +38,9 @@ PRESETS: dict[str, dict] = {
     "mysql": dict(name="MySQL", category="데이터베이스", kind="mysql", endpoint=None, test_path=None,
                   auth=["basic"], key_label="비밀번호", key_placeholder="",
                   docs_url="https://dev.mysql.com/doc/refman/8.4/en/connecting.html"),
+    "s3": dict(name="S3 호환 저장소", category="파일 저장소", kind="s3", endpoint=None, test_path=None,
+               auth=["basic"], user_label="액세스 키 ID", key_label="시크릿 키", key_placeholder="",
+               docs_url="https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html"),
     "custom_rest": dict(name="직접 입력한 REST API", category="직접 입력", endpoint=None, test_path=None,
                         auth=["api_key", "bearer", "basic", "none"], key_label="키", key_placeholder="", docs_url=None),
 }
@@ -48,5 +51,6 @@ SLACK_ERRORS = {"invalid_auth": "AUTH_FAILED", "not_authed": "AUTH_FAILED", "tok
 
 
 def public(key: str, p: dict) -> dict:
-    return {"key": key, **{k: p.get(k) for k in ("name", "category", "auth", "key_label", "key_placeholder", "docs_url")},
+    return {"key": key, **{k: p.get(k) for k in ("name", "category", "auth", "key_label", "key_placeholder", "docs_url",
+                                                 "user_label")},
             "kind": p.get("kind", "http"), "custom": p["endpoint"] is None and "kind" not in p}

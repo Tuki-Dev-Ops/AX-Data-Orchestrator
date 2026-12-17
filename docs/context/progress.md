@@ -426,3 +426,21 @@
   - Low: DNS 조회가 데드라인 밖에 있는 문제는 HTTP·PG와 같은 방식이라 그대로 두었다.
 - UI: MySQL 폼(포트 3306, 보안 연결 선택지 2개). 랜딩, 소스 화면, PRODUCT.md에서 MySQL을 '연결 가능'으로 바꿨다.
 - 검증: make test **129 PASS**, 1 SKIPPED(anthropic 네트워크). 실제 MySQL 8.4로 확인한 것: 결과 코드, 캐시가 빈 상태의 평문 로그인 거부, 캐시가 찬 상태의 fast path CONNECTED, 자체 서명 인증서에서 verify-full 시 TLS_FAILED, 조금씩 보내는 서버를 1.5초에 끊는 데드라인.
+
+## (9-3) 2026-12-17 2b-4 S3 호환 저장소 연결
+- 프리셋 `s3`(kind=s3). 인증은 basic을 재사용한다(username=액세스 키 ID, password=시크릿 키).
+  - 설정: bucket, region(기본 us-east-1, UI 기본 ap-northeast-2), endpoint(선택). endpoint가 비면 AWS virtual-hosted, 있으면 path-style.
+- 연결 테스트: SigV4로 서명한 `GET ?list-type=2&max-keys=1` 1회. 드라이버는 추가하지 않았다(s3probe.py, 직접 구현).
+  - egress.get을 쓴다: IP 고정, 리다이렉트 없음, 64KB 상한.
+  - 응답에서는 `<Code>`만 읽는다. 객체 이름은 반환하지 않는다. SigV4는 시크릿 키를 보내지 않는다.
+- 검증
+  - AWS 문서의 서명 예시값(known-answer)이 일치한다.
+  - 로컬 SeaweedFS에 실제 서명 요청: CONNECTED, 시크릿 오류 → AUTH_FAILED, 키 ID 오류 → AUTH_FAILED, 버킷 없음 → VAL.INVALID_CONFIG.
+  - 사설 endpoint 차단, 설정 검증.
+  - make test **137 PASS**.
+- UI: S3 폼(버킷, 리전, 엔드포인트, 액세스 키 ID/시크릿 키 라벨). 랜딩, 지도, 소스 화면, PRODUCT.md에서 S3를 '연결 가능'으로 바꿨다.
+- 미검증: 실제 AWS S3 호출(자격증명 없음, SKIPPED), PERMISSION_DENIED(읽기 권한이 제한된 계정이 없음, 단위 테스트로만 확인).
+- 보안 리뷰(S3): Critical·High 없음.
+  - Medium 2건 수정: 2xx라도 ListBucketResult가 없으면 연결로 치지 않는다(규칙 1). AWS에서 bucket·region을 바꾸면 키를 파기한다.
+  - Low 수정: endpoint의 `?`·`#` 거부, RequestTimeTooSkewed 매핑.
+  - 재검증: make test **138 PASS**.
