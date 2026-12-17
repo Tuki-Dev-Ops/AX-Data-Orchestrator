@@ -50,7 +50,7 @@ export function Sources({ tenant, role }: { tenant: string; role: Role }) {
       {list && list.length === 0 ? (
         <Card className="py-16 text-center">
           <p className="text-[19px] font-bold">아직 연결한 데이터가 없어요</p>
-          <p className="mt-2 text-[15px] text-sub">API나 PostgreSQL을 연결하면 한곳에 모아 원하는 표로 가공할 수 있어요. 다른 데이터베이스와 파일 저장소는 곧 열려요.</p>
+          <p className="mt-2 text-[15px] text-sub">API나 PostgreSQL·MySQL을 연결하면 한곳에 모아 원하는 표로 가공할 수 있어요. 다른 데이터베이스와 파일 저장소는 곧 열려요.</p>
           {canEdit && <button className={`${btn('primary', 'lg')} mt-8`} onClick={() => setAdding(true)}>첫 데이터 연결하기</button>}
         </Card>
       ) : (
@@ -154,7 +154,7 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
   const [error, setError] = useState<unknown>(null)
 
   function reset() { setPreset(null); setSecret({}); setError(null); setBusy(false) }
-  function pick(p: Preset) { setPreset(p); setName(p.name); setAuth(p.auth[0]); setSecret({}) }
+  function pick(p: Preset) { setPreset(p); setName(p.name); setAuth(p.auth[0]); setSecret({}); setDb({ host: '', port: p.kind === 'mysql' ? '3306' : '5432', database: '', sslmode: 'verify-full' }) }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -162,7 +162,7 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
     setBusy(true)
     setError(null)
     try {
-      const config = preset.kind === 'postgres'
+      const config = preset.kind !== 'http'
         ? { ...db, port: Number(db.port) }
         : preset.custom
           ? { endpoint: cfg.endpoint, test_path: cfg.test_path, ...(auth === 'api_key' ? { header_name: cfg.header_name } : {}) }
@@ -222,7 +222,7 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
               )}
             </>
           )}
-          {preset.kind === 'postgres' && (
+          {preset.kind !== 'http' && (
             <>
               <div className="grid grid-cols-[1fr_7rem] gap-3">
                 <Field label="호스트" hint="데이터베이스 서버 주소예요.">
@@ -239,7 +239,7 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
               <Field label="보안 연결" hint="읽기 전용으로 로그인만 확인하고, 데이터는 바꾸지 않아요.">
                 <select className={`${select} h-14 rounded-2xl text-[17px]`} value={db.sslmode} onChange={(e) => setDb({ ...db, sslmode: e.target.value })}>
                   <option value="verify-full">인증서까지 확인 (권장)</option>
-                  <option value="require">암호화만</option>
+                  {preset.kind === 'postgres' && <option value="require">암호화만</option>}
                   <option value="disable">암호화 안 함 (허용된 내부 주소만)</option>
                 </select>
               </Field>
@@ -248,7 +248,7 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
           <SecretFields auth={auth} label={preset.key_label} placeholder={preset.key_placeholder} value={secret} onChange={setSecret} />
           {preset.docs_url && (
             <a href={preset.docs_url} target="_blank" rel="noreferrer" className="w-fit text-[14px] font-semibold text-primary-text hover:underline">
-              {preset.kind === 'postgres' ? '연결 설정 안내' : '키는 어디서 받나요?'}
+              {preset.kind !== 'http' ? '연결 설정 안내' : '키는 어디서 받나요?'}
             </a>
           )}
           <ErrorBox error={error} />

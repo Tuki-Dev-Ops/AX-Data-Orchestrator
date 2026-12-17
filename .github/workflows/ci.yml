@@ -39,8 +39,8 @@ jobs:
           node-version: 26
       - name: Generate throwaway CI secrets (.env, never uploaded)
         run: make env
-      - name: Start core stack
-        run: make up
+      - name: Start core stack and test fixtures
+        run: make up fixtures
       - name: Migrate, apply identity policy, verify, test
         run: make migrate keycloak-sync verify test
       - name: OpenAPI types are up to date

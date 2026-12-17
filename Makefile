@@ -1,6 +1,6 @@
 COMPOSE = docker compose -f infrastructure/docker/compose.yaml --env-file .env
 
-.PHONY: env up up-obs down ps logs verify db-roles keycloak-sync migrate api test types ui test-clean ci
+.PHONY: env up fixtures up-obs down ps logs verify db-roles keycloak-sync migrate api test types ui test-clean ci
 
 env:            ## generate local .env + S3 credentials (dev only)
 	scripts/bootstrap-env.sh
@@ -8,11 +8,14 @@ env:            ## generate local .env + S3 credentials (dev only)
 up:             ## core: postgres, valkey, s3
 	$(COMPOSE) --profile core up -d --wait
 
+fixtures:       ## throwaway source DBs for connection tests (MySQL)
+	$(COMPOSE) --profile fixtures up -d --wait
+
 up-obs:         ## core + observability
 	$(COMPOSE) --profile core --profile observability up -d --wait
 
 down:
-	$(COMPOSE) --profile core --profile observability down
+	$(COMPOSE) --profile core --profile observability --profile fixtures down
 
 ps:
 	$(COMPOSE) --profile core --profile observability ps

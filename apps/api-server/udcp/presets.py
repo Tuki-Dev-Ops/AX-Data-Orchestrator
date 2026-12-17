@@ -1,4 +1,4 @@
-"""Provider presets: HTTP APIs checked with one authenticated GET (2a), and kind="postgres" checked by logging in (2b).
+"""Provider presets: HTTP APIs checked with one authenticated GET (2a), and kind="postgres"/"mysql" checked by logging in (2b).
 
 Presets hold no credentials. Endpoints and test paths follow each provider's public API docs (docs_url).
 Header names that carry credentials are fixed here, never taken from user config (S7).
@@ -35,6 +35,9 @@ PRESETS: dict[str, dict] = {
     "postgresql": dict(name="PostgreSQL", category="데이터베이스", kind="postgres", endpoint=None, test_path=None,
                        auth=["basic"], key_label="비밀번호", key_placeholder="",
                        docs_url="https://www.postgresql.org/docs/current/libpq-connect.html"),
+    "mysql": dict(name="MySQL", category="데이터베이스", kind="mysql", endpoint=None, test_path=None,
+                  auth=["basic"], key_label="비밀번호", key_placeholder="",
+                  docs_url="https://dev.mysql.com/doc/refman/8.4/en/connecting.html"),
     "custom_rest": dict(name="직접 입력한 REST API", category="직접 입력", endpoint=None, test_path=None,
                         auth=["api_key", "bearer", "basic", "none"], key_label="키", key_placeholder="", docs_url=None),
 }

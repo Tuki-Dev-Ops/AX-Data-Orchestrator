@@ -90,12 +90,15 @@ def _secret_dict(auth_type: str, s: SecretIn) -> dict:
 
 def _config(preset: dict, auth_type: str, c: Config) -> dict:
     out: dict = {}
-    if preset.get("kind") == "postgres":
+    if preset.get("kind") in ("postgres", "mysql"):
+        mysql = preset["kind"] == "mysql"
         if not c.host or not c.database:
             raise UdcpError("VAL.INVALID_INPUT", "host and database are required")
         if c.endpoint or c.test_path or c.header_name or c.headers:
             raise UdcpError("VAL.INVALID_INPUT", "database connections take host, port, database and sslmode only")
-        return {"host": c.host.lower(), "port": c.port or 5432, "database": c.database,
+        if mysql and c.sslmode not in (None, *dbprobe.MYSQL_SSLMODES):
+            raise UdcpError("VAL.INVALID_INPUT", "MySQL supports sslmode verify-full or disable")
+        return {"host": c.host.lower(), "port": c.port or (3306 if mysql else 5432), "database": c.database,
                 "sslmode": c.sslmode or "verify-full"}
     if preset["endpoint"] is None:  # custom_rest: user supplies endpoint and test path
         if not c.endpoint or not c.test_path:
@@ -345,13 +348,14 @@ def test(cid: uuid.UUID, request: Request, ctx: TenantCtx = Depends(tenant)):
     # The outbound call runs outside any DB transaction so a slow provider never holds a lock.
     preset = PRESETS[conn["preset"]]
     started, status, body, exc = time.monotonic(), None, b"", None
-    if preset.get("kind") == "postgres":
+    if preset.get("kind") in ("postgres", "mysql"):
+        mysql = preset["kind"] == "mysql"
         try:
-            dbprobe.probe(conn["config"], secret)
+            (dbprobe.probe_mysql if mysql else dbprobe.probe)(conn["config"], secret)
         except Exception as e:  # classified below; message never returned (may contain hostnames/IPs)
             exc = e
         del secret
-        state, code = dbprobe.classify(exc)
+        state, code = (dbprobe.classify_mysql if mysql else dbprobe.classify)(exc)
     else:
         url, headers = _request(conn, secret)
         del secret

@@ -9,7 +9,7 @@ rand() { openssl rand -base64 "$1" | tr -d '/+=\n' | head -c "$2"; }
 if [[ -f .env && "${1:-}" != "--force" ]]; then
   # Existing env: only add keys introduced later (no rotation). --force regenerates and rotates everything.
   added=0
-  for k in PG_MIGRATOR_PASSWORD PG_SYSTEM_PASSWORD KEYCLOAK_DB_PASSWORD KEYCLOAK_ADMIN_PASSWORD KEYCLOAK_DEV_TEST_CLIENT_SECRET; do
+  for k in PG_MIGRATOR_PASSWORD PG_SYSTEM_PASSWORD KEYCLOAK_DB_PASSWORD KEYCLOAK_ADMIN_PASSWORD KEYCLOAK_DEV_TEST_CLIENT_SECRET MYSQL_FIXTURE_PASSWORD MYSQL_FIXTURE_ROOT_PASSWORD; do
     grep -q "^$k=" .env || { echo "$k=$(rand 32 32)" >> .env; added=$((added+1)); }
   done
   echo ".env exists: added $added missing key(s); use --force to rotate every local password"
@@ -28,6 +28,8 @@ VALKEY_PASSWORD=$(rand 32 32)
 S3_ACCESS_KEY=udcp$(rand 12 12)
 S3_SECRET_KEY=$(rand 48 40)
 GRAFANA_ADMIN_PASSWORD=$(rand 24 20)
+MYSQL_FIXTURE_PASSWORD=$(rand 32 32)
+MYSQL_FIXTURE_ROOT_PASSWORD=$(rand 32 32)
 VAULT_KEK_DEV="dev-k1:$(openssl rand -base64 32)"
 
 umask 077
@@ -61,6 +63,11 @@ S3_SECRET_KEY=${S3_SECRET_KEY}
 S3_BUCKET_RAW=udcp-raw
 
 GRAFANA_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD}
+
+# MySQL used only as a source for connection tests (make fixtures). Throwaway data.
+MYSQL_FIXTURE_PORT=13306
+MYSQL_FIXTURE_PASSWORD=${MYSQL_FIXTURE_PASSWORD}
+MYSQL_FIXTURE_ROOT_PASSWORD=${MYSQL_FIXTURE_ROOT_PASSWORD}
 
 # Identity (Keycloak realm "udcp"). Dev test client is for automated tests only and never exists in production realms.
 KEYCLOAK_PORT=18080

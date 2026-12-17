@@ -406,3 +406,23 @@
   - 기존 RATE.LIMITED는 "자동으로 재시도"라는 안내 문구가 맞지 않아 새 코드를 만들었다. catalog.json과 05 문서를 갱신했다.
 - shortcut: 프로세스 안에서 세는 창이다. API 워커가 N개면 실제 한도는 N배가 된다. 수평 확장할 때 Valkey로 옮긴다.
 - 검증: make test **118 PASS**(제한 초과 429, 다른 워크스페이스는 영향 없음).
+
+## (9-2) 2026-12-17 2b-3 MySQL 연결
+- 프리셋 `mysql`(kind=mysql). 드라이버는 PyMySQL(MIT)이다. sslmode는 verify-full(기본)과 disable(allowlist에서만)만 허용한다.
+  - require 모드는 받지 않는다. caching_sha2의 전체 인증 경로가 TLS 안에서 비밀번호 원문을 보내므로, 인증서 확인 없는 TLS에서는 중간자가 비밀번호를 얻을 수 있다.
+- 보안 장치
+  - egress.pin으로 고정한 IP에 소켓을 직접 열어 넘긴다(재조회 없음). TLS는 시스템 CA로 호스트명까지 확인한다.
+  - mysql_clear_password, dialog, old_password 플러그인을 거부한다.
+  - TLS가 아닐 때 서버가 준 공개키로 비밀번호를 암호화하는 경로를 거부한다.
+  - local_infile=False.
+  - 로그인 교환은 최대 1MB.
+  - 10초 벽시계 데드라인. TLS가 원래 소켓을 detach해도 dup 소켓으로 끊을 수 있다.
+- 결과: 평문(disable)에서는 서버 캐시가 비었거나 비밀번호가 틀리면 공개키 경로로 넘어가 거부된다. 그래서 둘 다 VAL.INVALID_CONFIG로 보인다. 평문에서는 둘을 구분할 수 없어 감수한다.
+- 테스트 픽스처: compose `fixtures` 프로필에 `mysql-fixture`(공식 mysql:8.4, tmpfs, 127.0.0.1:13306)를 추가했다. `make fixtures`로 띄우고 CI에서도 실행한다.
+  - .env에 MYSQL_FIXTURE_* 키를 추가했다(bootstrap-env가 랜덤 생성). .env.example은 키만 담는다.
+- 보안 리뷰
+  - High 1건 수정: TLS 이후 데드라인이 무효가 되는 문제.
+  - Medium 2건 수정: 평문에서 공개키 경로, 메모리 상한.
+  - Low: DNS 조회가 데드라인 밖에 있는 문제는 HTTP·PG와 같은 방식이라 그대로 두었다.
+- UI: MySQL 폼(포트 3306, 보안 연결 선택지 2개). 랜딩, 소스 화면, PRODUCT.md에서 MySQL을 '연결 가능'으로 바꿨다.
+- 검증: make test **129 PASS**, 1 SKIPPED(anthropic 네트워크). 실제 MySQL 8.4로 확인한 것: 결과 코드, 캐시가 빈 상태의 평문 로그인 거부, 캐시가 찬 상태의 fast path CONNECTED, 자체 서명 인증서에서 verify-full 시 TLS_FAILED, 조금씩 보내는 서버를 1.5초에 끊는 데드라인.

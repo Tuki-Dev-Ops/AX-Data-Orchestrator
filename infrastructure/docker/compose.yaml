@@ -34,6 +34,23 @@ services:
       retries: 20
     deploy: {resources: {limits: {memory: 2g}}}
 
+  mysql-fixture:  # a source DB for connection tests only, not a platform engine (outside ADR-0005's scope)
+    image: mysql:8.4
+    profiles: [fixtures]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_FIXTURE_ROOT_PASSWORD}
+      MYSQL_DATABASE: fixture
+      MYSQL_USER: udcp_fixture
+      MYSQL_PASSWORD: ${MYSQL_FIXTURE_PASSWORD}
+    ports: ["127.0.0.1:${MYSQL_FIXTURE_PORT:-13306}:3306"]
+    tmpfs: [/var/lib/mysql]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    deploy: {resources: {limits: {memory: 1g}}}
+
   keycloak:
     <<: *restart
     image: quay.io/keycloak/keycloak:26.8.3

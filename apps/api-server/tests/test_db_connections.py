@@ -98,3 +98,146 @@ def test_libpq_environment_cannot_steer_tests():
 def test_weaker_auth_than_scram_is_refused_not_sent():
     msg = 'authentication method requirement "scram-sha-256" failed: server requested a cleartext password'
     assert dbprobe.classify(Exception(msg)) == ("CONNECTION_FAILED", "VAL.INVALID_CONFIG")
+
+
+# ---- MySQL (make fixtures) ---------------------------------------------------------------------------------------
+MY_PORT = int(os.environ.get("MYSQL_FIXTURE_PORT", "13306"))
+MY_PASSWORD = os.environ.get("MYSQL_FIXTURE_PASSWORD")
+
+
+def _mysql_up() -> bool:
+    import socket
+    try:
+        socket.create_connection(("127.0.0.1", MY_PORT), timeout=1).close()
+        return bool(MY_PASSWORD)
+    except OSError:
+        return False
+
+
+needs_mysql = pytest.mark.skipif(not _mysql_up(), reason="SKIPPED: MySQL fixture not running (make fixtures)")
+
+
+def _mysql_session(user, password, sql=None):
+    """Test-side helper (not product code): log in over TLS without verifying the fixture's self-signed cert."""
+    import pymysql
+    c = pymysql.connect(host="127.0.0.1", port=MY_PORT, user=user, password=password,
+                        ssl={"check_hostname": False, "verify_mode": False})
+    with c:
+        if sql:
+            c.cursor().execute(sql)
+
+
+@pytest.fixture
+def myws(user, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("UDCP_EGRESS_ALLOWLIST", f"127.0.0.1:{MY_PORT}")
+    if _mysql_up():  # plaintext tests need a warm caching_sha2 cache: one TLS login (fresh servers start cold)
+        _mysql_session("udcp_fixture", MY_PASSWORD)
+    owner = user()
+    return owner, workspace(owner)
+
+
+def my(owner, tid, password, database="fixture", sslmode="disable", status=201):
+    r = client.post("/api/v1/connections", headers=h(owner, tid), json={
+        "preset": "mysql", "name": "my-" + os.urandom(3).hex(), "config": {"host": "127.0.0.1", "port": MY_PORT,
+                                                                       "database": database,
+                                                     "sslmode": sslmode},
+        "secret": {"username": "udcp_fixture", "password": password}})
+    assert r.status_code == status, r.text
+    return r.json()
+
+
+@needs_mysql
+@pytest.mark.parametrize("kw,state,code", [
+    # Over plaintext a wrong password also lands on the refused public-key path: it reads as a config problem.
+    (dict(password="wrong-password"), "CONNECTION_FAILED", "VAL.INVALID_CONFIG"),
+    (dict(password=MY_PASSWORD, database="no_such_db"), "PERMISSION_DENIED", "PERM.DENIED"),  # 1044: no grant
+    (dict(password=MY_PASSWORD, database="mysql"), "PERMISSION_DENIED", "PERM.DENIED"),
+    (dict(password=MY_PASSWORD, sslmode="verify-full"), "CONNECTION_FAILED", "NET.TLS_FAILED"),  # self-signed
+])
+def test_mysql_result_codes(myws, kw, state, code):
+    owner, tid = myws
+    c = my(owner, tid, **kw)
+    assert MY_PASSWORD not in json.dumps(c)
+    res = run_test(owner, tid, c["id"])
+    assert (res["result"], res["error_code"]) == (state, code)
+
+
+@needs_mysql
+def test_mysql_plaintext_never_sends_the_password_to_a_server_key_but_fast_path_connects(myws):
+    owner, tid = myws
+    _mysql_session("root", os.environ["MYSQL_FIXTURE_ROOT_PASSWORD"], "FLUSH PRIVILEGES")  # cold caching_sha2 cache
+    cold = run_test(owner, tid, my(owner, tid, MY_PASSWORD)["id"])
+    assert (cold["result"], cold["error_code"]) == ("CONNECTION_FAILED", "VAL.INVALID_CONFIG")  # RSA path refused
+    _mysql_session("udcp_fixture", MY_PASSWORD)  # one TLS login warms the server cache
+    warm = run_test(owner, tid, my(owner, tid, MY_PASSWORD)["id"])
+    assert (warm["result"], warm["error_code"]) == ("CONNECTED", None)  # challenge-response only
+
+
+def test_mysql_rejects_unverified_tls_mode(myws):
+    owner, tid = myws
+    r = client.post("/api/v1/connections", headers=h(owner, tid), json={
+        "preset": "mysql", "name": "my", "config": {"host": "db.example.com", "database": "d", "sslmode": "require"}})
+    assert r.json()["error_code"] == "VAL.INVALID_INPUT"
+
+
+def test_mysql_refuses_cleartext_auth_plugins():
+    from udcp.dbprobe import MYSQL_UNSAFE, UnsafeAuth, _MySQL, classify_mysql
+    conn = _MySQL.__new__(_MySQL)
+    for plugin in MYSQL_UNSAFE:
+        with pytest.raises(UnsafeAuth):
+            conn._process_auth(plugin, None)
+    assert classify_mysql(UnsafeAuth("dialog")) == ("CONNECTION_FAILED", "VAL.INVALID_CONFIG")
+    import pymysql
+    assert classify_mysql(pymysql.err.OperationalError(1045, "Access denied")) == ("AUTH_FAILED",
+                                                                                   "AUTH.INVALID_CREDENTIALS")
+
+
+@pytest.mark.parametrize("host,sslmode", [("127.0.0.1", "verify-full"), ("db.example.com", "disable")])
+def test_mysql_egress_blocked(user, host, sslmode):  # noqa: F811
+    owner = user()
+    tid = workspace(owner)
+    r = client.post("/api/v1/connections", headers=h(owner, tid), json={
+        "preset": "mysql", "name": "my", "config": {"host": host, "port": MY_PORT, "database": "d", "sslmode": sslmode},
+        "secret": {"username": "u", "password": "x"}})
+    res = run_test(owner, tid, r.json()["id"])
+    assert (res["result"], res["error_code"]) == ("CONNECTION_FAILED", "NET.EGRESS_BLOCKED")
+
+
+def test_mysql_deadline_cuts_off_a_trickling_server(monkeypatch):
+    import socket
+    import threading
+    import time
+    from udcp import dbprobe
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen()
+    port = srv.getsockname()[1]
+
+    def trickle():  # declares a 1000-byte packet, then sends one byte every 0.5s (each read stays under its timeout)
+        c, _ = srv.accept()
+        try:
+            c.sendall(b"\xe8\x03\x00\x00")
+            for _ in range(40):
+                c.sendall(b"x")
+                time.sleep(0.5)
+        except OSError:
+            pass
+        finally:
+            c.close()
+    threading.Thread(target=trickle, daemon=True).start()
+    monkeypatch.setenv("UDCP_EGRESS_ALLOWLIST", f"127.0.0.1:{port}")
+    monkeypatch.setattr(dbprobe, "MYSQL_DEADLINE", 1.5)
+    started = time.monotonic()
+    with pytest.raises(Exception) as e:
+        dbprobe.probe_mysql({"host": "127.0.0.1", "port": port, "database": "d", "sslmode": "disable"},
+                            {"username": "u", "password": "p"})
+    assert time.monotonic() - started < 4
+    assert dbprobe.classify_mysql(e.value) == ("TIMEOUT", "TIMEOUT.CONNECT")
+    srv.close()
+
+
+def test_mysql_login_size_is_capped():
+    from udcp.dbprobe import MYSQL_MAX_LOGIN_BYTES, UnsafeAuth, _MySQL
+    conn = _MySQL.__new__(_MySQL)
+    with pytest.raises(UnsafeAuth):
+        conn._read_bytes(MYSQL_MAX_LOGIN_BYTES + 1)
