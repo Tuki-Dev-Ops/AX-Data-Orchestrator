@@ -1,0 +1,386 @@
+{
+ "_doc": "Single source of truth for allowed state transitions. Docs: docs/architecture/04-state-machines.md, 11 §4. Not listed = rejected. Same-state is a no-op.",
+ "connection": {
+  "initial": "NOT_CONFIGURED",
+  "terminal": [],
+  "transitions": {
+   "NOT_CONFIGURED": [
+    "CONFIGURED"
+   ],
+   "DISABLED": [
+    "CONFIGURED",
+    "NOT_CONFIGURED"
+   ],
+   "CONFIGURED": [
+    "AUTH_FAILED",
+    "CONNECTED",
+    "CONNECTION_FAILED",
+    "DISABLED",
+    "NOT_CONFIGURED",
+    "PERMISSION_DENIED",
+    "RATE_LIMITED",
+    "TIMEOUT"
+   ],
+   "CONNECTED": [
+    "AUTH_FAILED",
+    "CONFIGURED",
+    "CONNECTION_FAILED",
+    "DISABLED",
+    "NOT_CONFIGURED",
+    "PERMISSION_DENIED",
+    "RATE_LIMITED",
+    "TIMEOUT",
+    "DEGRADED"
+   ],
+   "DEGRADED": [
+    "AUTH_FAILED",
+    "CONFIGURED",
+    "CONNECTED",
+    "CONNECTION_FAILED",
+    "DISABLED",
+    "NOT_CONFIGURED",
+    "PERMISSION_DENIED",
+    "RATE_LIMITED",
+    "TIMEOUT"
+   ],
+   "AUTH_FAILED": [
+    "CONFIGURED",
+    "CONNECTED",
+    "CONNECTION_FAILED",
+    "DISABLED",
+    "NOT_CONFIGURED",
+    "PERMISSION_DENIED",
+    "RATE_LIMITED",
+    "TIMEOUT"
+   ],
+   "CONNECTION_FAILED": [
+    "AUTH_FAILED",
+    "CONFIGURED",
+    "CONNECTED",
+    "DISABLED",
+    "NOT_CONFIGURED",
+    "PERMISSION_DENIED",
+    "RATE_LIMITED",
+    "TIMEOUT"
+   ],
+   "TIMEOUT": [
+    "AUTH_FAILED",
+    "CONFIGURED",
+    "CONNECTED",
+    "CONNECTION_FAILED",
+    "DISABLED",
+    "NOT_CONFIGURED",
+    "PERMISSION_DENIED",
+    "RATE_LIMITED"
+   ],
+   "RATE_LIMITED": [
+    "AUTH_FAILED",
+    "CONFIGURED",
+    "CONNECTED",
+    "CONNECTION_FAILED",
+    "DISABLED",
+    "NOT_CONFIGURED",
+    "PERMISSION_DENIED",
+    "TIMEOUT"
+   ],
+   "PERMISSION_DENIED": [
+    "AUTH_FAILED",
+    "CONFIGURED",
+    "CONNECTED",
+    "CONNECTION_FAILED",
+    "DISABLED",
+    "NOT_CONFIGURED",
+    "RATE_LIMITED",
+    "TIMEOUT"
+   ]
+  }
+ },
+ "pipeline_version": {
+  "initial": "DRAFT",
+  "terminal": [],
+  "transitions": {
+   "DRAFT": [
+    "VALIDATING"
+   ],
+   "VALIDATING": [
+    "READY",
+    "DRAFT"
+   ],
+   "READY": [
+    "DRAFT"
+   ]
+  }
+ },
+ "run": {
+  "initial": "RUNNING",
+  "terminal": [
+   "SUCCESS",
+   "PARTIAL_SUCCESS",
+   "FAILED",
+   "CANCELLED"
+  ],
+  "transitions": {
+   "RUNNING": [
+    "SUCCESS",
+    "PARTIAL_SUCCESS",
+    "FAILED",
+    "PAUSED",
+    "CANCELLED"
+   ],
+   "PAUSED": [
+    "RUNNING",
+    "CANCELLED"
+   ]
+  }
+ },
+ "job": {
+  "initial": "QUEUED",
+  "terminal": [
+   "COMPLETED",
+   "FAILED",
+   "CANCELLED"
+  ],
+  "transitions": {
+   "QUEUED": [
+    "INITIALIZING",
+    "WAITING_APPROVAL",
+    "CANCELLED"
+   ],
+   "WAITING_APPROVAL": [
+    "QUEUED",
+    "CANCELLED"
+   ],
+   "INITIALIZING": [
+    "RUNNING",
+    "RETRYING",
+    "FAILED",
+    "CANCELLED"
+   ],
+   "RUNNING": [
+    "COMPLETED",
+    "RETRYING",
+    "FAILED",
+    "TIMEOUT",
+    "CANCELLED"
+   ],
+   "TIMEOUT": [
+    "RETRYING",
+    "FAILED"
+   ],
+   "RETRYING": [
+    "QUEUED",
+    "CANCELLED",
+    "FAILED"
+   ]
+  }
+ },
+ "stream": {
+  "initial": "PROVISIONING",
+  "terminal": [],
+  "transitions": {
+   "PROVISIONING": [
+    "RUNNING",
+    "FAILED"
+   ],
+   "RUNNING": [
+    "LAGGING",
+    "PAUSED",
+    "FAILED"
+   ],
+   "LAGGING": [
+    "RUNNING",
+    "PAUSED",
+    "FAILED"
+   ],
+   "PAUSED": [
+    "RUNNING",
+    "RESNAPSHOT_REQUIRED"
+   ],
+   "FAILED": [
+    "RUNNING",
+    "RESNAPSHOT_REQUIRED"
+   ],
+   "RESNAPSHOT_REQUIRED": [
+    "PROVISIONING"
+   ]
+  }
+ },
+ "quality": {
+  "initial": "NOT_CHECKED",
+  "terminal": [],
+  "transitions": {
+   "NOT_CHECKED": [
+    "PASSED",
+    "WARNING",
+    "FAILED"
+   ],
+   "PASSED": [
+    "NOT_CHECKED"
+   ],
+   "WARNING": [
+    "NOT_CHECKED"
+   ],
+   "FAILED": [
+    "NOT_CHECKED"
+   ]
+  }
+ },
+ "system": {
+  "initial": "UNKNOWN",
+  "terminal": [],
+  "transitions": {
+   "UNKNOWN": [
+    "HEALTHY",
+    "DEGRADED",
+    "UNAVAILABLE",
+    "MAINTENANCE"
+   ],
+   "HEALTHY": [
+    "DEGRADED",
+    "UNAVAILABLE",
+    "MAINTENANCE",
+    "UNKNOWN"
+   ],
+   "DEGRADED": [
+    "HEALTHY",
+    "UNAVAILABLE",
+    "MAINTENANCE",
+    "UNKNOWN"
+   ],
+   "UNAVAILABLE": [
+    "HEALTHY",
+    "DEGRADED",
+    "MAINTENANCE"
+   ],
+   "MAINTENANCE": [
+    "HEALTHY"
+   ]
+  }
+ },
+ "change_request": {
+  "initial": "DRAFT",
+  "terminal": [
+   "REJECTED",
+   "EXPIRED",
+   "FAILED",
+   "ROLLED_BACK",
+   "NEEDS_MANUAL"
+  ],
+  "transitions": {
+   "DRAFT": [
+    "PENDING_APPROVAL",
+    "REJECTED"
+   ],
+   "PENDING_APPROVAL": [
+    "APPROVED",
+    "REJECTED",
+    "EXPIRED"
+   ],
+   "APPROVED": [
+    "EXECUTING"
+   ],
+   "EXECUTING": [
+    "APPLIED",
+    "FAILED"
+   ],
+   "APPLIED": [
+    "ROLLING_BACK"
+   ],
+   "ROLLING_BACK": [
+    "ROLLED_BACK",
+    "ROLLBACK_FAILED"
+   ],
+   "ROLLBACK_FAILED": [
+    "NEEDS_MANUAL"
+   ]
+  }
+ },
+ "ai_task": {
+  "initial": "TASK_CREATED",
+  "terminal": [
+   "COMPLETED",
+   "PARTIAL_SUCCESS",
+   "FAILED",
+   "CANCELLED",
+   "EXPIRED"
+  ],
+  "transitions": {
+   "TASK_CREATED": [
+    "TASK_ANALYZING",
+    "CANCELLED"
+   ],
+   "TASK_ANALYZING": [
+    "TASK_PLANNED",
+    "FAILED"
+   ],
+   "TASK_PLANNED": [
+    "APPROVAL_REQUIRED",
+    "IN_PROGRESS",
+    "CANCELLED"
+   ],
+   "IN_PROGRESS": [
+    "RESULT_COLLECTING",
+    "FAILED",
+    "CANCELLED",
+    "PAUSED"
+   ],
+   "PAUSED": [
+    "IN_PROGRESS",
+    "CANCELLED"
+   ],
+   "RESULT_COLLECTING": [
+    "CROSS_REVIEWING",
+    "FINALIZING",
+    "FAILED"
+   ],
+   "CROSS_REVIEWING": [
+    "CONFLICT_DETECTED",
+    "FINALIZING"
+   ],
+   "CONFLICT_DETECTED": [
+    "CROSS_REVIEWING",
+    "APPROVAL_REQUIRED"
+   ],
+   "APPROVAL_REQUIRED": [
+    "IN_PROGRESS",
+    "FINALIZING",
+    "CANCELLED",
+    "EXPIRED"
+   ],
+   "FINALIZING": [
+    "COMPLETED",
+    "PARTIAL_SUCCESS",
+    "FAILED"
+   ]
+  }
+ },
+ "ai_assignment": {
+  "initial": "ASSIGNED",
+  "terminal": [
+   "COMPLETED",
+   "CANCELLED",
+   "FAILED"
+  ],
+  "transitions": {
+   "ASSIGNED": [
+    "RUNNING",
+    "CANCELLED"
+   ],
+   "RUNNING": [
+    "WAITING",
+    "COMPLETED",
+    "FAILED",
+    "RETRYING",
+    "CANCELLED"
+   ],
+   "WAITING": [
+    "RUNNING",
+    "CANCELLED"
+   ],
+   "RETRYING": [
+    "RUNNING",
+    "FAILED"
+   ]
+  }
+ }
+}

@@ -1,0 +1,372 @@
+# 진행 기록
+
+## 2026-12-16 — Phase 0 설계 · Phase 1a 환경
+
+**한 일**
+- P0 분석: 프로젝트 폴더가 비어 있었다. 기존 UDCP 코드, 하네스, A1–A17 정의가 없었다.
+- 지시서 3편을 비판적으로 검토했다(docs/architecture/00, 11 §1).
+- 설계 산출물 12종을 작성했다. AI Provider 실제 지원 범위를 웹 조사와 로컬 확인으로 정리했다(10).
+- 독립 리뷰 2회를 받았다.
+  - ecc:architect: HIGH 9건 → 04, ERD, retry-recovery, 11에 반영
+  - ecc:security-reviewer: Critical 3건, High 3건 → security-architecture §4 S1–S7 필수 요구사항으로 반영
+- 초기 환경을 구축했다: compose core와 observability, 최소 권한 Postgres 롤과 스키마, 비밀 자동 생성 스크립트.
+
+**검증**
+- `make verify`: 17 PASS / 0 FAIL / 0 SKIPPED. mock은 쓰지 않았다(실제 컨테이너 접속).
+
+**결정 대기**
+- ADR-0002 백엔드 런타임
+- ADR-0007 테넌시
+- Airbyte 채택 여부
+- 용량 목표(ADR-0008)
+- git init
+
+**미검증 또는 미착수**
+- 애플리케이션 코드(api-server, worker, control-center)
+- 모든 AI Provider 실제 호출: API 키가 없다. Codex만 ChatGPT 로그인으로 설치되어 있다.
+- Antigravity CLI는 미설치다.
+
+## 2026-12-16 (2) — 결정 반영 · Phase 1b 골격
+
+**사용자 결정**: 권장안(FastAPI)으로 진행한다. 멀티 테넌트로 간다(ADR-0007 채택). Airbyte를 진행한다. API Key 발급은 사용자가 별도로 진행한다. git init을 수행한다(커밋은 하지 않았다).
+
+**한 일**
+- `apps/api-server` 골격을 만들었다.
+  - config: APP_ENV 검증
+  - redact: LogRecord factory 방식
+  - errors: 05 공통 모델, problem+json
+  - db: `tenant_session`
+  - state_machine: 낙관적 잠금, 이력, outbox, lease fencing용 `extra_where`
+  - main: traceparent → X-Trace-Id, health, meta
+- `database/migrations` 0001을 추가했다.
+  - 테이블: platform.tenants, jobs, state_transitions, outbox, idempotency_keys
+  - 모든 테이블에 RLS ENABLE과 FORCE를 걸었다. 정책은 `nullif(current_setting('app.tenant_id', true), '')::uuid`이며, 테넌트 미설정 시 fail-closed다.
+- Makefile에 `migrate`, `api`, `test`를 추가했다.
+
+**검증 (실제 로컬 Postgres, mock 없음)**
+- `make migrate`: 0001 head. 5개 테이블 모두 relrowsecurity와 relforcerowsecurity가 true다. udcp_app은 superuser도 BYPASSRLS도 아니다.
+- `make test`: **27 PASS / 0 FAIL / 0 SKIPPED**. 검증한 항목:
+  - 상태 머신 정의 닫힘(10개 머신)
+  - job 전이 전수 비교
+  - 이력과 outbox 동시 기록
+  - 동시 전이 중 정확히 하나만 성공(실제 행 잠금 경합)
+  - lease fencing
+  - 테넌트 간 조회, 수정, 삽입 차단
+  - 테넌트 미설정 시 0행 및 쓰기 거부
+  - 풀링된 커넥션에 테넌트 컨텍스트 누수 없음
+  - 500 응답에 원문 예외와 비밀 미노출, trace_id 전파
+  - 로그 redaction canary
+
+**Airbyte: 설치됨, 실제 HTTP 확인**
+- abctl은 `airbytehq.github.io`가 차단되어 실패했다. 대신 helm v3.19.0과 kubectl을 체크섬 검증 후 `~/.local/bin`에 설치했다. 그 뒤 검증된 로컬 chart(`.local/airbyte-2.6.1.tgz`)를 abctl이 만든 kind 클러스터 `airbyte-abctl`에 직접 설치했다.
+  - values: `infrastructure/airbyte/values.yaml`(tracking off)
+- 첫 설치는 Docker CDN 연결 리셋으로 이미지 pull이 지연되어 helm `--wait` 25분 제한을 넘겼다. 호스트에서 이미지를 받아 `ctr import`로 노드에 넣은 뒤 `helm upgrade`를 했고, 릴리스는 revision 2 `deployed`다.
+- 파드 10개가 모두 Running 또는 Completed다.
+- `make airbyte-ui`: 127.0.0.1:18001 port-forward. `GET /`는 200, `GET /api/v1/health`는 200 `{"available":true}`.
+- 관리자 비밀번호는 클러스터 Secret에만 있다. 문서와 로그에는 남기지 않는다.
+- 남은 위험: kind가 호스트 `0.0.0.0:18000`에 바인딩되어 있다. 현재 ingress가 없어 응답은 없지만 LAN에 노출되는 포트다. 다시 설치할 때 `127.0.0.1`로 바꿔야 한다.
+- ELv2 라이선스 법무 검토는 그대로 미해결이다(ADR-0007).
+
+**Control Center 골격**
+- 위치: `apps/control-center`
+  - 공식 Vite react-ts 템플릿: React 19, TS 7
+  - Tailwind 4
+  - health 화면 1개
+  - 오류 시 05 모델의 `error_message`(한국어)와 trace_id를 표시한다.
+- `make types`: FastAPI `app.openapi()`를 `packages/types/openapi.json`으로 내보낸 뒤 `api.ts`를 생성한다.
+  - 서버 없이 동작한다.
+  - openapi-typescript가 TS 7과 peer 충돌을 일으켜, 강제 설치 대신 `npx`로 격리 실행한다.
+- 검증
+  - `npm run build`(tsc 포함) 통과
+  - 실제 기동 후 `127.0.0.1:5173/api/v1/health`가 Vite 프록시 → API → Postgres를 거쳐 200 HEALTHY를 반환하고 X-Trace-Id를 전파한다.
+  - 브라우저 렌더링은 확인하지 않았다.
+
+**남은 일**
+- 0001 이후 connections, secrets(vault) 테이블
+- 이미지 digest 고정
+
+## 2026-12-16 (3) — 에이전트 도구 연동
+
+| 도구 | 출처, 고정 버전 | 범위 | 상태 |
+|---|---|---|---|
+| grill-me (mattpocock-skills 1.3.1) | 공식 마켓플레이스 anthropics/claude-plugins-official, sha 49dd158 | user | 설치됨. `/grill-me`는 사용자만 호출할 수 있다 |
+| prompt-master 1.8.2 | github.com/nidhinjs/prompt-master @b9f82f6, 마크다운만 | `~/.claude/skills` | 설치됨. 내용 검토 완료 |
+| archify | github.com/tt-a1i/archify @694919b | `~/.claude/skills` | 설치됨. 외부 전송은 명시적 PR attach(gh)뿐이다 |
+| Spec Kit (`specify` v1.5.1) | github/spec-kit 태그 v1.5.1, `uv tool` | 프로젝트 `.specify/`, `.claude/skills/speckit-*` | 설치됨. 기존 파일 충돌 0건. constitution은 AGENTS.md Hard rules에 연결했다 |
+| ECC 2.2.3 | affaan-m/ECC | user | 이미 전체 활성화 상태: skill 427개, agent 72개, hook 8개 |
+| gstack 1.112.0.0 (“gasack”) | github.com/garrytan/gstack @eb51608. Bun 1.4.5는 GitHub 릴리스에서 sha256을 검증해 받았다 | `~/.claude/skills/gstack`, `--prefix`(`/gstack-*`, 내장 `/ship`과 충돌 회피), Core pack 10개 | 설치됨. telemetry off. Chromium과 sudo 폰트 설치는 생략(`--no-browser`). hook 2개 추가: PreToolUse destructive-guard, Stop timeline. **codex_reviews=enabled**: gstack 리뷰 skill을 실행하면 코드가 Codex(OpenAI)로 전송된다 |
+
+- 위 도구는 실제 호출 결과를 검증하지 않았다. 설치와 등록만 확인했다(skill 목록에 노출됨).
+
+## 2026-12-16 (4) — 비판적 점검 · 롤 분리(리뷰 §3.1·§3.2 반영)
+
+**점검**
+- 리포트: `docs/reviews/2026-12-16-critical-review.md`
+- 근거: 실제 실행 + 독립 리뷰 3회(아키텍처, 보안, DB)
+- 결론: 토대 P0 4개 — DB 롤, 인증, job 처리, 수집 경로.
+
+**구현**
+- `infrastructure/postgres/init/roles.psql`: 멱등 롤 모델. 첫 부팅과 `make db-roles`가 같은 파일을 쓴다. 비밀번호는 `\getenv`로 읽는다(argv 노출 없음).
+  - 롤 5개: owner, migrator, app, system, reader
+  - 롤 타임아웃: app은 statement 15s, lock 5s, idle-in-tx 30s
+- 기존 DB 이전: `REASSIGN OWNED BY udcp_app TO udcp_owner`.
+- `.env`: 기존 비밀번호를 회전하지 않고 `PG_MIGRATOR_PASSWORD`, `PG_SYSTEM_PASSWORD`만 추가했다(`bootstrap-env.sh`가 누락 키만 추가).
+- Alembic은 migrator로 접속해 `SET ROLE udcp_owner`로 실행한다.
+- 마이그레이션 0002
+  - `platform.current_tenant()`: 테넌트 미설정 시 raise
+  - tenants는 SELECT 전용 정책. 생성은 `udcp.provisioning.create_tenant`(system 롤)로만 한다.
+  - 테이블별 최소 권한
+  - lease 쌍 CHECK, tenants.state CHECK
+  - 인덱스 교정: 디스패치, tenant-leading, FK, 만료
+- API: SQLSTATE `UT001` → `TENANT.CONTEXT_MISSING`.
+
+**검증 (실제 실행)**
+- `alembic` 0002 upgrade → downgrade → upgrade 왕복 성공
+- `make test`: **36 PASS / 0 FAIL**. 추가한 검증:
+  - 앱 롤로 RLS 해제, 정책 삭제, DDL, 이력 수정, outbox 삭제가 모두 거부된다.
+  - 앱 롤의 GRANT는 무효다.
+  - 앱 롤은 테넌트를 생성할 수 없다.
+  - 테넌트 미설정 시 오류가 난다.
+  - DB state CHECK가 definitions.json과 일치한다.
+  - API 오류 매핑이 동작한다.
+- `make verify`: **20 PASS / 0 FAIL**. 추가: system 접속, migrator DDL, 앱 DDL 거부, 앱 RLS 해제 거부.
+- 빈 볼륨 첫 부팅: 일회용 컨테이너로 확인. 롤 5개 생성, 스키마 소유자 udcp_owner.
+
+**남은 P0**: 인증(Principal 의존성), `transition()` 확장과 디스패처, outbox relay, 수집 경로 ADR
+
+## 2026-12-16 (5) — 제품 범위 확정(ADR-0008) · 단계 1 계정·워크스페이스 백엔드
+
+**결정**: 사용자 지시에 따라 MVP가 아닌 완제품 범위의 공개 가입형 SaaS로 간다(ADR-0008). 로드맵을 다시 썼다. 인증을 Phase 8에서 단계 1로 옮겼다. Airbyte는 ELv2 법무 결론 전까지 고객 경로에서 보류한다(사용자 결정 대기).
+
+**구현**
+- Keycloak 26.8.3(공식 이미지)과 Mailpit v1.35.1(개발용 SMTP)을 compose core에 추가했다. 둘 다 127.0.0.1에만 바인딩한다.
+  - Keycloak 전용 DB와 롤을 만들었다. UDCP 스키마에는 접근할 수 없다.
+  - realm `udcp`: 가입, 이메일 인증 필수, 비밀번호 12자 이상, 무차별 대입 방어, refresh 회수, 한국어 기본.
+  - `udcp-console`: public + PKCE S256, password grant 꺼짐.
+  - `udcp-dev-tests`: 개발 전용 confidential 클라이언트. 운영 realm에는 존재하면 안 된다.
+- 마이그레이션 0003
+  - `memberships`(RLS)
+  - `provision_tenant` / `memberships_of`: SECURITY DEFINER. 앱 롤은 이 두 함수로만 테넌트를 만들고 조회한다.
+- API
+  - `udcp/auth.py`: JWKS 기반 RS256 검증(iss, aud, exp, sub 필수, alg 고정), email_verified 요구, `X-Tenant-Id`는 멤버십으로만 허용.
+  - `udcp/tenants.py`: `GET /me`, `POST /tenants`(사용자당 10개 제한), `GET /tenants/current`.
+- 오류 모델
+  - 404/405와 DB 오류(23505, 22023, 40001/40P01, UT001)를 공통 코드로 매핑했다.
+  - 검증 오류에서 입력값 반향을 제거했다(리뷰 H3).
+  - 500 응답에도 X-Trace-Id를 단다.
+  - catalog에 5개 코드를 추가했다(70개).
+
+**검증 (실제 Keycloak, 실제 Postgres, mock 없음)**
+- `make test`: **45 PASS / 0 FAIL**
+  - 신규 인증 테스트
+    - 모든 비공개 라우트가 401을 반환한다.
+    - 위조 RS256 토큰과 HS256 토큰을 거부한다.
+    - 미인증 이메일에는 토큰이 발급되지 않는다.
+  - 신규 워크스페이스 테스트
+    - 가입부터 워크스페이스 생성, 현재 워크스페이스 조회까지의 흐름이 동작한다.
+    - 중복 slug는 409다.
+    - 다른 사용자의 워크스페이스에 들어가면 403이다.
+    - 워크스페이스가 여럿이면 선택해야 한다.
+  - 그 외: 422 응답에 입력한 비밀이 반향되지 않는다.
+  - 테스트 사용자는 매번 삭제한다(잔여 0).
+- 0003 upgrade → downgrade → upgrade 왕복 성공.
+- `make verify`: **24 PASS / 0 FAIL**(Keycloak issuer, JWKS, console password grant 거부, Mailpit 추가).
+
+**단계 1 남은 일**
+- 팀 초대와 역할 관리
+- MFA, 소셜 로그인
+- 콘솔 로그인 UI(PKCE)
+- 감사 로그(해시 체인)
+- 토큰과 세션 회수 흐름
+- CI
+
+## 2026-12-16 (6) 단계 1: Google 전용 SSO, 초대·역할, 감사 로그, 콘솔 UI
+
+**결정**: 가입과 로그인은 Google 소셜 로그인만 쓴다(사용자 결정).
+
+**구현**
+- Keycloak `make keycloak-sync`
+  - 자체 가입과 비밀번호 재설정을 끈다.
+  - 브라우저 흐름은 Identity Provider Redirector(google)만 쓴다.
+  - Google IdP는 `.env`의 GOOGLE_CLIENT_ID/SECRET이 있을 때만 등록하고, 없으면 SKIP한다.
+- 마이그레이션 0004
+  - 멤버 email 컬럼, 마지막 소유자 보호 트리거(UT002)
+  - 초대 테이블: 토큰은 sha256만 저장, 수락은 SECURITY DEFINER 함수로만 한다(UT003).
+  - 감사 로그: 테넌트별 해시 체인, `audit.first_broken_seq()`로 위변조를 검출한다.
+- API
+  - 멤버 조회, 초대(Mailpit 메일, 링크의 토큰은 URL fragment에만 담긴다), 초대 취소·수락
+  - 역할 변경, 내보내기·나가기
+  - 감사 로그 조회(체인 무결성 포함)
+- 콘솔(apps/control-center)
+  - oidc-client-ts PKCE, 토큰은 메모리에만 둔다.
+  - 화면: 랜딩(Google로 시작), /callback, /invite, 첫 워크스페이스 생성, 워크스페이스 전환, 멤버·초대, 감사 로그
+  - 시작 시 iframe silent 로그인은 쓰지 않는다. Keycloak CSP(frame-ancestors 'self')가 막기 때문이다. 토큰 갱신은 refresh token으로 한다.
+
+**검증 (실제 Keycloak, 실제 Postgres, 실제 Mailpit, mock 없음)**
+- `make test`: **50 PASS / 0 FAIL**(초대·수락·역할 규칙·감사 체인 위변조 검출 포함)
+- 0004 upgrade → downgrade → upgrade 왕복 성공
+- `make verify`: **24 PASS / 0 FAIL**
+- 콘솔: `npm run build` 성공, oxlint 오류 0(경고 3)
+- 브라우저: 랜딩 화면이 콘솔 오류 없이 렌더링된다.
+- Keycloak authorize(kc_idp_hint=google)는 400을 반환한다. Google IdP가 아직 없어서 막힌 것으로, 의도한 fail-closed 동작이다.
+
+**미검증 (UNVERIFIED)**
+- Google 로그인 E2E: GOOGLE_CLIENT_ID/SECRET 입력과 `make keycloak-sync` 후 확인한다.
+- 로그인 후 콘솔 화면: 실제 브라우저로 확인하지 않았다. API 흐름은 테스트로 검증했다.
+
+**단계 1 남은 일**
+- MFA: Google 2단계 인증에 의존하므로 정책을 문서화해야 한다.
+- 토큰과 세션 회수
+- CI
+- BFF 전환(공개 출시 전)
+- 테스트 잔여 데이터 정리
+
+## 2026-12-16 (7) 개발용 로그인, 랜딩·콘솔 디자인, Airbyte 제외, 1단계 마무리
+
+**사용자 결정**
+- 개발 서버에서는 Google 로그인을 건너뛴다.
+- 랜딩 사이트를 만들고, Datadog 느낌으로 디자인한다.
+- Airbyte는 뺀다.
+- gstack codex_reviews는 끈다.
+- 2단계 인증은 권장안대로 한다.
+
+**구현**
+- 개발용 로그인(ADR-0010)
+  - `APP_ENV=development`이고 Google 자격증명이 없을 때만 Keycloak 이메일·비밀번호 가입과 로그인을 켠다.
+  - 인증 메일은 Mailpit으로 간다.
+- 디자인
+  - ui-ux-pro-max 추천에서 가져온 것: 앱 셸, 고밀도 대시보드 구조, 대비 4.5:1 이상.
+  - 사용자 요청으로 바꾼 것: 어두운 잉크 바탕과 보라 강조색.
+  - 토큰은 `src/index.css` `@theme`에 있다.
+  - 대비 계산값: 본문 16:1, 보조 글자 7.2:1, 흐린 글자 4.75:1, 보라 버튼 위 흰 글자 5.3:1.
+- 랜딩(`/`): 히어로(예시 데이터로 표시한 제품 화면), 작동 방식 3단계, 기능(사용 가능과 준비 중 구분), 보안, CTA.
+- 콘솔(`/app`)
+  - 사이드바와 상단 경로 표시. 모바일에서는 가로 메뉴.
+  - 화면: 개요(실제 데이터 KPI, 시작하기 체크리스트, 최근 활동), 멤버, 감사 로그(로그 테이블)
+  - 경로마다 주소가 따로 있어 링크로 바로 열린다.
+- 로그인 버그 수정: React StrictMode에서 인가 코드를 두 번 교환해 400이 나던 문제를 고쳤다.
+- 세션 정책
+  - access token 5분, refresh token 1회 사용, 세션 유휴 30분·최대 10시간
+  - 로그아웃 시 토큰 폐기
+  - 사용자가 Keycloak 계정 콘솔에서 기기를 직접 관리
+- Airbyte 제외(ADR-0009)
+  - 문서, Makefile, `infrastructure/airbyte/`를 정리했다.
+  - kind 컨테이너는 멈추기만 했다. 삭제는 승인 대기다.
+- gstack: `codex_reviews disabled`. 외부로 코드를 보내지 않는다.
+- 테스트 데이터
+  - 테스트 slug 접두사를 `zz_test_`로 바꿨다.
+  - `make test-clean`(개발 DB 전용)을 `make test` 끝에 자동 실행한다.
+  - 기존 잔여 워크스페이스 253개를 정리했다.
+- 테스트가 잔여 데이터에 기대던 문제를 고쳤다.
+  - 빈 테이블에서는 RLS 정책 함수가 평가되지 않는다.
+  - 보안 영향은 없다. 행이 없어 보여 줄 데이터가 없고, 쓰기는 행마다 검사되기 때문이다.
+- CI: `.github/workflows/ci.yml`(web build·lint, api는 실제 compose 스택으로 verify, test, 타입 동기화 확인)과 `make ci`.
+
+**검증 (실제 서비스, mock 없음)**
+- `make test`: **53 PASS**. 깨끗한 DB에서 테스트 파일 6개를 각각 단독으로 돌려도 모두 PASS.
+- 추가 테스트: refresh 1회 사용, 폐기 후 갱신 불가, 내보낸 멤버의 기존 토큰 거부
+- `make verify`: **25 PASS**(개발 로그인 정책 검사 추가)
+- `make ci` 로컬 실행 PASS
+- 브라우저 E2E(실제 Keycloak 폼 로그인)
+  - 진행: 랜딩 → 로그인 → 첫 워크스페이스 생성 → 개요 KPI → 멤버 초대
+  - 결과: 모두 성공
+  - 정리: E2E 계정과 워크스페이스는 삭제했다.
+- GitHub Actions: 아직 push하지 않았다. 원격에서 실행된 적이 없다(UNVERIFIED).
+
+**남은 일**
+- Google 로그인 E2E: 자격증명 대기
+- Keycloak 로그인 화면 테마: 현재 기본 테마
+- BFF 전환(공개 출시 전)
+- 2단계(Vault·Integration Hub)
+
+## 2026-12-16 (8) 단계 2a: Vault·연결 허브, 랜딩·콘솔 재디자인
+
+**한 일**
+- Vault (`udcp/vault.py`)
+  - AES-256-GCM 봉투 암호화를 쓴다. 키 버전마다 DEK를 따로 만들고, 그 DEK를 환경별 KEK 키링(`UDCP_VAULT_KEYS_<ENV>`)으로 감싼다.
+  - AAD는 `tenant:connection:env:version`이다.
+  - 재래핑(KEK 교체), 마스킹 힌트(32자 이상일 때만 끝 4자), crypto-shred를 지원한다.
+  - production 키링은 거부한다. KMS/OpenBao 어댑터는 TODO다.
+- Egress 가드 (`udcp/egress.py`)
+  - 주소는 한 번만 확인하고 IP를 고정한다.
+  - 공인 주소만 허용한다. NAT64, 6to4, Teredo, IPv4-mapped 주소는 막는다.
+  - 리다이렉트는 따라가지 않는다. 응답은 64KB, 전체 15초로 제한한다.
+  - Host 헤더는 위조할 수 없다.
+- 연결 API (`udcp/connections.py`)
+  - 프리셋 10개와 사용자 지정 REST를 지원한다.
+  - 연결을 저장하면 실제로 호출해 보고, 결과(7가지)는 상태 기계로만 반영한다.
+  - S1: 엔드포인트나 헤더를 바꾸면 키를 파기하고 `NOT_CONFIGURED`로 되돌린다.
+  - S7: 전송용 헤더와 민감 헤더는 거부한다.
+  - 테스트 도중 키나 설정이 바뀌면 결과를 반영하지 않는다(superseded).
+- 마이그레이션
+  - 0005: connections, secret_versions, RLS FORCE.
+  - 0006 하드닝:
+    - 복합 FK
+    - app 역할의 키 자료 UPDATE/DELETE 권한 회수
+    - SECURITY DEFINER shred/delete 함수
+    - `guard_state` 트리거(UT004)
+  - 왕복(down 0005 → up head) 확인.
+- 보안 리뷰(ecc:security-reviewer)
+  - Critical: 없음.
+  - Medium 4건 모두 수정: Host 헤더 위조, 낡은 결과 덮어쓰기, 전체 데드라인, 터널 주소.
+- 디자인
+  - Toss풍 화이트 테마, Pretendard, SVG 로고.
+  - Emil Kowalski 스킬(@8660ace, MIT)을 `~/.claude/skills`에 설치했다.
+  - Impeccable 흐름을 따랐다: PRODUCT.md(인터뷰 없이 작성, 추정 표시), `.impeccable/surfaces/` 방향 계약.
+- 랜딩
+  - 히어로: cobe 2(MIT) WebGL 지구본. 드래그로 돌릴 수 있고, 데이터 흐름 아크와 앵커 라벨이 있으며, 모션 줄이기 설정을 따른다.
+  - 사용자 요청 반영: 입체감 강화, 흐름 예시를 각진 선으로, "모든 데이터(API·DB to DB) 연동 플랫폼" 포지셔닝.
+  - DB·S3·GraphQL·웹훅·MCP는 `곧 열려요`로 표시한다.
+
+**검증**
+- `make test`: **104 PASS**
+- 실제 공급자에 잘못된 키로 호출(anthropic, openai, github): AUTH_FAILED 3 PASS
+- `npm run build` PASS, oxlint 에러 0
+- `impeccable detect`: 지적 0건
+- first-viewport 검사(1440, 390) 모두 PASS
+
+**남은 일 (2b)**
+- OAuth2 연결
+- DB·S3 커넥터
+- GraphQL, MCP, 웹훅
+- 키 열람 4-eyes 승인
+- 키 만료 관리
+- 테넌트별 `/test` 호출 제한
+- KMS 어댑터
+- SNI 불일치 테스트
+- 환경 간 키링이 다른지 시작 시 확인
+
+**추가 (8-1) 사용자 피드백 반영**
+- 히어로
+  - "예시 화면" 칩을 뺐다.
+  - 지구본 라벨에는 숫자를 넣지 않는다.
+  - PostgreSQL·S3 라벨은 "곧 열려요"로 표시한다(규칙 1).
+- 지구본 입체감
+  - 조명 shading 1, 블루 그림자, 마커 높이를 적용했다.
+  - 회전은 ±0.45rad로만 흔들고, 드래그한 뒤에는 제자리로 돌아온다.
+  - 경로마다 옅은 트랙을 깔고 그 위로 펄스가 흐른다.
+- 흐름도
+  - 둥근 노드로 되돌렸다.
+  - 연결선은 90도로 꺾이고 모서리를 10px 둥글렸다.
+  - 모바일은 세로 레이아웃으로 바꿨다.
+- 콘솔 문구: "서비스 연결"을 "데이터 연결"로 바꿨다.
+- Impeccable finish review
+  - 남은 지적은 모두 처리했다.
+  - 땅 점 색은 사용자의 입체감 요청에 따라 유지한다.
+  - DESIGN.md와 `.impeccable/design.json`을 작성했다.
+- 콘솔 E2E(테스트 계정)
+  - 워크스페이스 생성
+  - GitHub 잘못된 키 → AUTH_FAILED("키가 맞지 않아요"), 힌트는 끝 4자리만 표시
+  - 이후 계정, 워크스페이스, 자격증명 파일을 삭제했다.
+
+## (8-2) 2026-12-17 Airbyte 잔여물 삭제 · 랜딩 평면 지도/애니메이션
+- Airbyte 잔여물 삭제(사용자 승인): abctl 컨테이너, kind 네트워크, ~/.airbyte, .local/airbyte-*, abctl 바이너리, airbyte/kindest 이미지 → 약 17GB 회수. `docker images | grep -E 'airbyte|kindest'` 결과 0건.
+- 히어로: 3D 지구본 → 평면 점 지도(cobe flatten)를 전면 배경으로. 마스크로 가장자리를 페이드.
+  - 경로를 펄스로 표현하고, 펄스가 허브에 도착하면 허브가 커진다.
+  - 출처 위치는 극지방과 서울 대척점을 피했다. 평면 투영에서 선이 찢어지기 때문. 남극 조각이 보이지 않도록 하단을 일찍 페이드했다.
+- 애니메이션
+  - 스크롤 등장(순차), 연결선 그리기, 체크 표시 그리기, 단계 구분선 채우기
+  - 연결 서비스 마키
+  - reduced-motion을 존중한다.
+- 흐름도: 포트 원을 끝점에 두고 행을 노드 중심에 맞췄다. 선 마감 문제를 고쳤다.
+- 검증: tsc, oxlint 0 error, build OK. 브라우저(1854px)에서 육안 확인: 엇나간 선 없음, 핀 4개가 읽힘, 흐름도 정상.

@@ -1,0 +1,89 @@
+"""Outbound HTTP for connection tests, with SSRF/egress control (security review S1, S5, S6).
+
+- The host is resolved once here; every address must be globally routable unless host:port is on the egress
+  allowlist (UDCP_EGRESS_ALLOWLIST="host:port,..."). The request then goes to that exact IP with the original
+  Host header and TLS SNI, so a second DNS answer (rebinding) cannot redirect it.
+- Redirects are never followed, response bodies are capped, and the resolved IP is never returned to callers.
+"""
+import ipaddress
+import logging
+import os
+import socket
+import time
+from dataclasses import dataclass
+from urllib.parse import urlsplit, urlunsplit
+
+import httpx
+
+logging.getLogger("httpx").setLevel(logging.WARNING)  # INFO lines carry full URLs
+logging.getLogger("httpcore").setLevel(logging.WARNING)
+
+MAX_BODY = 64 * 1024
+TIMEOUT = httpx.Timeout(10.0, connect=5.0)
+DEADLINE = 15.0  # wall clock for the whole exchange; per-read timeouts alone let a trickling server hold a worker
+# IPv6 ranges that embed or tunnel to IPv4 (NAT64, IPv4-compatible, 6to4, Teredo): their IPv4 part could be private.
+TUNNELS = [ipaddress.ip_network(n) for n in ("64:ff9b::/96", "64:ff9b:1::/48", "::/96", "2002::/16", "2001::/32")]
+
+
+class Blocked(Exception):
+    """Destination not allowed (non-global address, bad scheme). Message is safe to show; no IPs."""
+
+
+@dataclass
+class Reply:
+    status: int
+    body: bytes
+
+
+def allowlist() -> set[str]:
+    return {x.strip().lower() for x in os.environ.get("UDCP_EGRESS_ALLOWLIST", "").split(",") if x.strip()}
+
+
+def _global(ip: ipaddress._BaseAddress) -> bool:
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped:
+            ip = ip.ipv4_mapped
+        elif any(ip in n for n in TUNNELS):
+            return False
+    return ip.is_global and not ip.is_multicast
+
+
+def resolve(url: str) -> tuple[str, str, int, str]:
+    """Return (scheme, host, port, pinned ip). Raises Blocked or socket.gaierror."""
+    u = urlsplit(url)
+    host = (u.hostname or "").lower()
+    if u.scheme not in ("https", "http") or not host or u.username or u.password:
+        raise Blocked("only http(s) URLs without embedded credentials are allowed")
+    port = u.port or (443 if u.scheme == "https" else 80)
+    allowed = f"{host}:{port}" in allowlist()
+    if u.scheme == "http" and not allowed:
+        raise Blocked("plain http is only allowed for allowlisted internal hosts")
+    infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    ips = [ipaddress.ip_address(i[4][0].split("%")[0]) for i in infos]
+    if not allowed and (not ips or not all(_global(ip) for ip in ips)):
+        raise Blocked("destination resolves to a private, loopback, link-local or reserved address")
+    return u.scheme, host, port, str(ips[0])
+
+
+def get(url: str, headers: dict[str, str]) -> Reply:
+    scheme, host, port, ip = resolve(url)
+    u = urlsplit(url)
+    netloc = (f"[{ip}]" if ":" in ip else ip) + f":{port}"
+    pinned = urlunsplit((scheme, netloc, u.path or "/", u.query, ""))
+    with httpx.Client(follow_redirects=False, timeout=TIMEOUT, trust_env=False) as c:
+        clean = {k: v for k, v in headers.items() if k.lower() != "host"}
+        req = c.build_request("GET", pinned, headers={**clean, "Host": u.netloc.rsplit("@", 1)[-1]},
+                              extensions={"sni_hostname": host})
+        start = time.monotonic()
+        r = c.send(req, stream=True)
+        try:
+            body = b""
+            for chunk in r.iter_bytes():
+                if time.monotonic() - start > DEADLINE:
+                    raise httpx.ReadTimeout("overall deadline exceeded")
+                body += chunk
+                if len(body) >= MAX_BODY:
+                    break
+            return Reply(r.status_code, body[:MAX_BODY])
+        finally:
+            r.close()

@@ -1,0 +1,65 @@
+-- UDCP role model (idempotent). Run by 01-roles-schemas.sh on first boot and by `make db-roles` on existing DBs.
+-- Passwords come from the environment via \getenv, never from argv.
+--   udcp_owner    NOLOGIN   owns every schema/table (migrations SET ROLE to it)
+--   udcp_migrator LOGIN     member of udcp_owner; Alembic only
+--   udcp_app      LOGIN     API runtime: DML granted per table by migrations, no DDL, subject to RLS
+--   udcp_system   LOGIN     BYPASSRLS: dispatcher, outbox relay, reaper, tenant provisioning. Never in the API process.
+--   udcp_reader   LOGIN     read-only mart access (SQL Studio/BI)
+\set ON_ERROR_STOP on
+\getenv app_pw PG_APP_PASSWORD
+\getenv reader_pw PG_READER_PASSWORD
+\getenv migrator_pw PG_MIGRATOR_PASSWORD
+\getenv system_pw PG_SYSTEM_PASSWORD
+\getenv keycloak_pw KEYCLOAK_DB_PASSWORD
+
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+SELECT format('CREATE ROLE %I', r) FROM unnest(ARRAY['udcp_owner','udcp_migrator','udcp_app','udcp_system','udcp_reader']) r
+ WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = r) \gexec
+
+ALTER ROLE udcp_owner    NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+ALTER ROLE udcp_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'migrator_pw';
+ALTER ROLE udcp_app      LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'app_pw';
+ALTER ROLE udcp_system   LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE BYPASSRLS   PASSWORD :'system_pw';
+ALTER ROLE udcp_reader   LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'reader_pw';
+GRANT udcp_owner TO udcp_migrator;
+
+-- A stuck transaction must not stall the jobs queue.
+ALTER ROLE udcp_app    SET statement_timeout = '15s';
+ALTER ROLE udcp_app    SET lock_timeout = '5s';
+ALTER ROLE udcp_app    SET idle_in_transaction_session_timeout = '30s';
+ALTER ROLE udcp_system SET statement_timeout = '60s';
+ALTER ROLE udcp_system SET lock_timeout = '5s';
+ALTER ROLE udcp_system SET idle_in_transaction_session_timeout = '60s';
+ALTER ROLE udcp_migrator SET lock_timeout = '5s';
+ALTER ROLE udcp_reader SET default_transaction_read_only = on;
+ALTER ROLE udcp_reader SET statement_timeout = '30s';
+ALTER ROLE udcp_app SET timezone = 'UTC';
+ALTER ROLE udcp_system SET timezone = 'UTC';
+
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+SELECT format('REVOKE ALL ON DATABASE %I FROM PUBLIC', current_database()) \gexec
+SELECT format('GRANT CONNECT ON DATABASE %I TO udcp_migrator, udcp_app, udcp_system, udcp_reader', current_database()) \gexec
+
+CREATE SCHEMA IF NOT EXISTS platform AUTHORIZATION udcp_owner;  -- metadata, connections, secrets (ciphertext only)
+CREATE SCHEMA IF NOT EXISTS audit    AUTHORIZATION udcp_owner;  -- append-only audit
+CREATE SCHEMA IF NOT EXISTS stg      AUTHORIZATION udcp_owner;
+CREATE SCHEMA IF NOT EXISTS std      AUTHORIZATION udcp_owner;
+CREATE SCHEMA IF NOT EXISTS dom      AUTHORIZATION udcp_owner;
+CREATE SCHEMA IF NOT EXISTS mart     AUTHORIZATION udcp_owner;
+
+-- DBs created before the split: everything udcp_app owned moves to udcp_owner.
+REASSIGN OWNED BY udcp_app TO udcp_owner;
+ALTER DEFAULT PRIVILEGES FOR ROLE udcp_app IN SCHEMA mart REVOKE SELECT ON TABLES FROM udcp_reader;
+
+-- Schema access only. Table privileges are granted per table in migrations (least privilege, e.g. append-only history).
+GRANT USAGE ON SCHEMA platform, audit TO udcp_app, udcp_system;
+GRANT USAGE ON SCHEMA mart TO udcp_reader;
+ALTER DEFAULT PRIVILEGES FOR ROLE udcp_owner IN SCHEMA mart GRANT SELECT ON TABLES TO udcp_reader;
+
+-- Keycloak (identity) gets its own role and database: no access to UDCP schemas.
+SELECT 'CREATE ROLE keycloak' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'keycloak') \gexec
+ALTER ROLE keycloak LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'keycloak_pw';
+SELECT 'CREATE DATABASE keycloak OWNER keycloak' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'keycloak') \gexec
+REVOKE ALL ON DATABASE keycloak FROM PUBLIC;

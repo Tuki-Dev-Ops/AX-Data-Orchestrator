@@ -1,0 +1,26 @@
+receivers:
+  otlp:
+    protocols:
+      grpc: {endpoint: 0.0.0.0:4317}
+      http: {endpoint: 0.0.0.0:4318}
+
+processors:
+  batch: {}
+  memory_limiter: {check_interval: 1s, limit_mib: 400}
+  # Defence in depth: drop credential-bearing attributes even if an SDK forgot to redact.
+  attributes/redact:
+    actions:
+      - {key: http.request.header.authorization, action: delete}
+      - {key: db.connection_string, action: delete}
+      - {key: password, action: delete}
+
+exporters:
+  prometheusremotewrite: {endpoint: http://prometheus:9090/api/v1/write}
+  otlphttp/loki: {endpoint: http://loki:3100/otlp}
+  otlp/tempo: {endpoint: tempo:4317, tls: {insecure: true}}
+
+service:
+  pipelines:
+    metrics: {receivers: [otlp], processors: [memory_limiter, batch], exporters: [prometheusremotewrite]}
+    logs: {receivers: [otlp], processors: [memory_limiter, attributes/redact, batch], exporters: [otlphttp/loki]}
+    traces: {receivers: [otlp], processors: [memory_limiter, attributes/redact, batch], exporters: [otlp/tempo]}

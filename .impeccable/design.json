@@ -1,0 +1,486 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-16T13:30:55+00:00",
+  "title": "Design System: UDCP",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Signal Blue",
+        "tonalRamp": [
+          "#0f2f66",
+          "#173f8a",
+          "#1d5fd6",
+          "#1f5bcc",
+          "#2a6de6",
+          "#6b9cf0",
+          "#b9d1f8",
+          "#ebf3fe"
+        ]
+      },
+      "primary-press": {
+        "role": "primary",
+        "displayName": "Pressed Blue",
+        "tonalRamp": [
+          "#0f2f66",
+          "#173f8a",
+          "#1d5fd6",
+          "#1f5bcc",
+          "#2a6de6",
+          "#6b9cf0",
+          "#b9d1f8",
+          "#ebf3fe"
+        ]
+      },
+      "primary-weak": {
+        "role": "primary",
+        "displayName": "Blue Wash",
+        "tonalRamp": [
+          "#0f2f66",
+          "#173f8a",
+          "#1d5fd6",
+          "#1f5bcc",
+          "#2a6de6",
+          "#6b9cf0",
+          "#b9d1f8",
+          "#ebf3fe"
+        ]
+      },
+      "primary-text": {
+        "role": "primary",
+        "displayName": "Blue Ink",
+        "tonalRamp": [
+          "#0f2f66",
+          "#173f8a",
+          "#1d5fd6",
+          "#1f5bcc",
+          "#2a6de6",
+          "#6b9cf0",
+          "#b9d1f8",
+          "#ebf3fe"
+        ]
+      },
+      "white": {
+        "role": "neutral",
+        "displayName": "White Ground"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "tonalRamp": [
+          "#191f28",
+          "#333d4b",
+          "#4e5968",
+          "#646e7b",
+          "#b0b8c1",
+          "#d1d6db",
+          "#e5e8eb",
+          "#f2f4f6",
+          "#ffffff"
+        ]
+      },
+      "body": {
+        "role": "neutral",
+        "displayName": "Slate Body",
+        "tonalRamp": [
+          "#191f28",
+          "#333d4b",
+          "#4e5968",
+          "#646e7b",
+          "#b0b8c1",
+          "#d1d6db",
+          "#e5e8eb",
+          "#f2f4f6",
+          "#ffffff"
+        ]
+      },
+      "grey-800": {
+        "role": "neutral",
+        "displayName": "Graphite",
+        "tonalRamp": [
+          "#191f28",
+          "#333d4b",
+          "#4e5968",
+          "#646e7b",
+          "#b0b8c1",
+          "#d1d6db",
+          "#e5e8eb",
+          "#f2f4f6",
+          "#ffffff"
+        ]
+      },
+      "sub": {
+        "role": "neutral",
+        "displayName": "Sub Grey",
+        "tonalRamp": [
+          "#191f28",
+          "#333d4b",
+          "#4e5968",
+          "#646e7b",
+          "#b0b8c1",
+          "#d1d6db",
+          "#e5e8eb",
+          "#f2f4f6",
+          "#ffffff"
+        ]
+      },
+      "ok": {
+        "role": "status",
+        "displayName": "Connected Green",
+        "tonalRamp": [
+          "#03311f",
+          "#05502f",
+          "#08764a",
+          "#2f9a6a",
+          "#6cc196",
+          "#a8dcc0",
+          "#d2eedf",
+          "#e8f7ef"
+        ]
+      },
+      "warn": {
+        "role": "status",
+        "displayName": "Caution Amber",
+        "tonalRamp": [
+          "#4a2004",
+          "#7a3507",
+          "#b54f0a",
+          "#d9762f",
+          "#eba365",
+          "#f5c99c",
+          "#fbe3c9",
+          "#fff4e6"
+        ]
+      },
+      "err": {
+        "role": "status",
+        "displayName": "Fault Red",
+        "tonalRamp": [
+          "#520c12",
+          "#8a1520",
+          "#c4202e",
+          "#de4d58",
+          "#ec8890",
+          "#f6bcc0",
+          "#fbdcde",
+          "#ffeeee"
+        ]
+      },
+      "grey-50": {
+        "role": "neutral",
+        "displayName": "Grey 50",
+        "tonalRamp": [
+          "#191f28",
+          "#333d4b",
+          "#4e5968",
+          "#646e7b",
+          "#b0b8c1",
+          "#d1d6db",
+          "#e5e8eb",
+          "#f2f4f6",
+          "#ffffff"
+        ]
+      },
+      "grey-100": {
+        "role": "neutral",
+        "displayName": "Grey 100",
+        "tonalRamp": [
+          "#191f28",
+          "#333d4b",
+          "#4e5968",
+          "#646e7b",
+          "#b0b8c1",
+          "#d1d6db",
+          "#e5e8eb",
+          "#f2f4f6",
+          "#ffffff"
+        ]
+      },
+      "grey-200": {
+        "role": "neutral",
+        "displayName": "Grey 200",
+        "tonalRamp": [
+          "#191f28",
+          "#333d4b",
+          "#4e5968",
+          "#646e7b",
+          "#b0b8c1",
+          "#d1d6db",
+          "#e5e8eb",
+          "#f2f4f6",
+          "#ffffff"
+        ]
+      },
+      "grey-300": {
+        "role": "neutral",
+        "displayName": "Grey 300",
+        "tonalRamp": [
+          "#191f28",
+          "#333d4b",
+          "#4e5968",
+          "#646e7b",
+          "#b0b8c1",
+          "#d1d6db",
+          "#e5e8eb",
+          "#f2f4f6",
+          "#ffffff"
+        ]
+      },
+      "grey-400": {
+        "role": "neutral",
+        "displayName": "Grey 400",
+        "tonalRamp": [
+          "#191f28",
+          "#333d4b",
+          "#4e5968",
+          "#646e7b",
+          "#b0b8c1",
+          "#d1d6db",
+          "#e5e8eb",
+          "#f2f4f6",
+          "#ffffff"
+        ]
+      },
+      "ok-weak": {
+        "role": "status",
+        "displayName": "Green Wash"
+      },
+      "warn-weak": {
+        "role": "status",
+        "displayName": "Amber Wash"
+      },
+      "err-weak": {
+        "role": "status",
+        "displayName": "Red Wash"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Landing hero H1 only; 38px below md."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Landing section headings; 32px below md."
+      },
+      "page-title": {
+        "displayName": "Page Title",
+        "purpose": "Console page headings."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Step headings and dialog titles."
+      },
+      "card-title": {
+        "displayName": "Card Title",
+        "purpose": "Card headers and empty states."
+      },
+      "body-lead": {
+        "displayName": "Body Lead",
+        "purpose": "Supporting lines under headlines; 19px in the hero."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Explanatory paragraphs."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, nav items."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Chips, hints, metadata."
+      }
+    },
+    "shadows": [
+      {
+        "name": "pin-lift",
+        "value": "0 1px 2px rgb(0 23 51 / 0.06), 0 6px 16px rgb(0 23 51 / 0.08)",
+        "purpose": "Globe marker pills."
+      },
+      {
+        "name": "node-lift",
+        "value": "drop-shadow(0 3px 6px rgb(0 23 51 / 0.07))",
+        "purpose": "Flow canvas nodes (SVG filter); 0 2px 8px rgba(0,23,51,0.06) on mobile boxes."
+      },
+      {
+        "name": "globe-float",
+        "value": "drop-shadow(0 40px 60px rgb(42 109 230 / 0.16)) drop-shadow(0 2px 4px rgb(0 23 51 / 0.08))",
+        "purpose": "The globe canvas only."
+      },
+      {
+        "name": "dialog",
+        "value": "0 20px 60px rgba(0,23,51,0.18)",
+        "purpose": "Modal dialogs; backdrop rgba(0,23,51,0.35)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state-change",
+        "value": "150ms ease",
+        "purpose": "Button background and press scale 0.98; nav and input color transitions."
+      },
+      {
+        "name": "pin-reveal",
+        "value": "240ms cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "Globe pin opacity and blur as markers turn toward or away."
+      },
+      {
+        "name": "flow-dot",
+        "value": "2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite, 0.35s stagger",
+        "purpose": "Blue dots travelling flow connectors."
+      },
+      {
+        "name": "globe-pulse",
+        "value": "2.4s cycle, pulse covers 42% of arc",
+        "purpose": "Blue pulses along globe arcs toward the hub."
+      },
+      {
+        "name": "globe-sway",
+        "value": "±0.45 rad, sin(t/7000); drag offset decays ×0.96 per frame",
+        "purpose": "Idle globe motion and drag spring-back."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce",
+        "purpose": "All animations and transitions removed; globe still, arcs drawn fully; flow dots hidden."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "md",
+        "value": "768px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button (lg)",
+      "kind": "button",
+      "refersTo": "button-primary-lg",
+      "description": "Hero and dialog primary action, 56px.",
+      "html": "<button class=\"ds-btn ds-btn-primary ds-btn-lg\">무료로 시작하기</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;font-family:\"Pretendard Variable\", Pretendard, system-ui, sans-serif;font-weight:600;border:0;cursor:pointer;letter-spacing:-0.01em;transition:background-color 150ms,transform 150ms} .ds-btn:active{transform:scale(0.98)} .ds-btn:focus-visible{outline:2px solid var(--color-primary,#2a6de6);outline-offset:2px} .ds-btn-lg{height:56px;border-radius:16px;padding:0 24px;font-size:17px} .ds-btn-primary{background:var(--color-primary,#2a6de6);color:#fff} .ds-btn-primary:hover{background:var(--color-primary-press,#1f5bcc)}"
+    },
+    {
+      "name": "Grey Button (md)",
+      "kind": "button",
+      "refersTo": "button-grey",
+      "description": "Secondary action, 48px.",
+      "html": "<button class=\"ds-btn-grey\">동작 방식 보기</button>",
+      "css": ".ds-btn-grey{display:inline-flex;align-items:center;height:48px;border-radius:14px;padding:0 20px;font-family:\"Pretendard Variable\", Pretendard, system-ui, sans-serif;font-size:16px;font-weight:600;border:0;cursor:pointer;background:var(--color-grey-100,#f2f4f6);color:var(--color-body,#4e5968);transition:background-color 150ms,transform 150ms} .ds-btn-grey:hover{background:var(--color-grey-200,#e5e8eb)} .ds-btn-grey:active{transform:scale(0.98)} .ds-btn-grey:focus-visible{outline:2px solid #2a6de6;outline-offset:2px}"
+    },
+    {
+      "name": "Weak Button (sm)",
+      "kind": "button",
+      "refersTo": "button-weak",
+      "description": "Inline row action, 36px.",
+      "html": "<button class=\"ds-btn-weak\">연결 확인</button>",
+      "css": ".ds-btn-weak{display:inline-flex;align-items:center;height:36px;border-radius:10px;padding:0 14px;font-family:\"Pretendard Variable\", Pretendard, system-ui, sans-serif;font-size:14px;font-weight:600;border:0;cursor:pointer;background:var(--color-primary-weak,#ebf3fe);color:var(--color-primary-text,#1d5fd6);transition:background-color 150ms,transform 150ms} .ds-btn-weak:hover{background:#dcebfd} .ds-btn-weak:active{transform:scale(0.98)} .ds-btn-weak:focus-visible{outline:2px solid #2a6de6;outline-offset:2px}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "56px field with blue ring focus.",
+      "html": "<label class=\"ds-field\"><span>연결 이름</span><input class=\"ds-input\" placeholder=\"예: 결제 API\"></label>",
+      "css": ".ds-field{display:grid;gap:8px;font-family:\"Pretendard Variable\", Pretendard, system-ui, sans-serif} .ds-field span{font-size:15px;font-weight:600;color:#4e5968} .ds-input{height:56px;width:100%;border-radius:16px;border:1px solid #e5e8eb;background:#fff;padding:0 16px;font-size:17px;color:#191f28;font-family:inherit;transition:border-color 150ms,box-shadow 150ms} .ds-input::placeholder{color:#646e7b} .ds-input:focus{outline:none;border-color:#2a6de6;box-shadow:0 0 0 4px rgb(42 109 230 / 0.15)}"
+    },
+    {
+      "name": "Status Chips",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "State and 예시 / 곧 열려요 labels.",
+      "html": "<span class=\"ds-chip ds-chip-ok\">연결됨</span> <span class=\"ds-chip\">곧 열려요</span> <span class=\"ds-chip ds-chip-blue\">편집자</span>",
+      "css": ".ds-chip{display:inline-flex;align-items:center;height:28px;border-radius:8px;padding:0 10px;font-family:\"Pretendard Variable\", Pretendard, system-ui, sans-serif;font-size:13px;font-weight:600;white-space:nowrap;background:#f2f4f6;color:#4e5968} .ds-chip-ok{background:#e8f7ef;color:#08764a} .ds-chip-blue{background:#ebf3fe;color:#1d5fd6}"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Flat white 24px container on the grey-50 console canvas.",
+      "html": "<div class=\"ds-canvas\"><section class=\"ds-card\"><h2>데이터 연결</h2><p>연결에 쓴 키는 암호화해서 보관해요.</p></section></div>",
+      "css": ".ds-canvas{background:#f9fafb;padding:24px} .ds-card{background:#fff;border-radius:24px;padding:28px;font-family:\"Pretendard Variable\", Pretendard, system-ui, sans-serif} .ds-card h2{margin:0 0 8px;font-size:19px;font-weight:700;letter-spacing:-0.025em;color:#191f28} .ds-card p{margin:0;font-size:15px;color:#646e7b}"
+    },
+    {
+      "name": "Sidebar Nav Item",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Console nav; active on grey-100 with blue icon.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item is-active\" href=\"#\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4\"/></svg>데이터 연결</a><a class=\"ds-nav-item\" href=\"#\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 5h16M4 10h16M4 15h10M4 20h7\"/></svg>활동 기록</a></nav>",
+      "css": ".ds-nav{display:grid;gap:2px;width:240px;font-family:\"Pretendard Variable\", Pretendard, system-ui, sans-serif} .ds-nav-item{display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;border-radius:12px;font-size:15px;font-weight:600;color:#4e5968;text-decoration:none;transition:background-color 150ms,color 150ms} .ds-nav-item svg{width:20px;height:20px} .ds-nav-item:hover{background:#f9fafb;color:#191f28} .ds-nav-item.is-active{background:#f2f4f6;color:#191f28} .ds-nav-item.is-active svg{color:#2a6de6} .ds-nav-item:focus-visible{outline:2px solid #2a6de6;outline-offset:2px}"
+    },
+    {
+      "name": "Globe Pin",
+      "kind": "custom",
+      "refersTo": "globe-pin",
+      "description": "White pill anchored to a globe marker: source name plus what it holds, or 곧 열려요 when not live.",
+      "html": "<span class=\"ds-pin\"><b>PostgreSQL</b><span>곧 열려요</span></span> <span class=\"ds-pin ds-pin-hub\"><i></i>내 데이터 플랫폼</span>",
+      "css": ".ds-pin{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:#fff;font-family:\"Pretendard Variable\", Pretendard, system-ui, sans-serif;font-size:13px;font-weight:500;white-space:nowrap;box-shadow:0 1px 2px rgb(0 23 51 / 0.06),0 6px 16px rgb(0 23 51 / 0.08)} .ds-pin b{color:#191f28} .ds-pin span{color:#646e7b} .ds-pin-hub{font-weight:700;color:#191f28} .ds-pin-hub i{width:8px;height:8px;border-radius:50%;background:#2a6de6}"
+    },
+    {
+      "name": "Flow Node",
+      "kind": "custom",
+      "refersTo": "flow-node",
+      "description": "n8n-style source node on the dotted flow canvas, with a rounded-elbow connector.",
+      "html": "<div class=\"ds-flow\"><div class=\"ds-node\"><span class=\"ds-node-tag\">API</span><div><b>결제 API</b><small class=\"ok\">연결됨</small></div></div><svg width=\"80\" height=\"64\" viewBox=\"0 0 80 64\"><path d=\"M0 12 H30 Q40 12 40 22 V42 Q40 52 50 52 H80\" fill=\"none\" stroke=\"#b0b8c1\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></div>",
+      "css": ".ds-flow{display:flex;align-items:flex-start;padding:24px;border-radius:32px;background:#f9fafb radial-gradient(circle,#d1d6db 1.2px,transparent 1.3px) 0 0/20px 20px;font-family:\"Pretendard Variable\", Pretendard, system-ui, sans-serif} .ds-node{display:flex;align-items:center;gap:12px;width:180px;padding:14px;border-radius:16px;background:#fff;box-shadow:0 3px 12px rgb(0 23 51 / 0.07)} .ds-node-tag{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:#f2f4f6;font-size:12px;font-weight:700;color:#4e5968} .ds-node b{display:block;font-size:16px;color:#191f28} .ds-node small{font-size:13px;font-weight:600;color:#646e7b} .ds-node small.ok{color:#08764a}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Quiet Control Room",
+    "overview": "UDCP is a white room with one blue signal. Data from APIs, databases and file stores all over the world travels into one platform, and the interface stays calm while it does: white ground, cool grey fields, near-black ink, and a single blue that only ever means data in motion or the next action. The restraint is Toss-like: large confident buttons, soft generous corners, Korean set tight in Pretendard, short 해요체 sentences.\n\nThe system has two modes on one palette. **Persuade** (the public landing) carries one authored moment, a lit white dotted globe rising from the bottom of the first viewport with blue arcs pulsing into the 내 데이터 플랫폼 marker, plus an n8n-style flow diagram of rounded nodes joined by right-angle connectors that explains the product. **Operate** (the console) is the same world with the spectacle removed: a white sidebar on a grey-50 canvas, white 24px cards, chips that report real state.\n\nEverything that is sample content is labelled 예시, and everything not yet built is labelled 곧 열려요. Those labels are part of the visual language: grey chips, dashed outlines, sub-grey text.",
+    "keyCharacteristics": [
+      "White and grey-50 grounds, ink text, one blue accent",
+      "Pretendard Variable, bold headings with negative tracking",
+      "Three button sizes (56 / 48 / 36px) with radius scaling to size",
+      "Flat surfaces; soft navy-tinted shadows only on floating things",
+      "One authored motion moment (the globe); everything else is static or a 150ms state change",
+      "Reduced motion fully honoured"
+    ],
+    "rules": [
+      {
+        "name": "The One Blue Rule",
+        "body": "Signal Blue appears only on the primary action and on data in motion (arcs, markers, flow dots). It is never decoration, never a background band, never a gradient.",
+        "section": "colors"
+      },
+      {
+        "name": "The Named Token Rule",
+        "body": "Components use the named tokens from `index.css`, never raw hex. Every text/background pair is checked against WCAG AA.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tight Heading Rule",
+        "body": "h1-h3 carry -0.025em tracking (the hero -0.04em); body carries -0.01em. Never positive tracking, never uppercase.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Field Rule",
+        "body": "Cards, buttons, chips and inputs carry no shadow. If it sits in the page, it is flat; only the globe, its pins, flow nodes and dialogs float.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Radius Follows Size Rule",
+        "body": "Larger elements get larger corners; never put a 24px radius on a 36px button or a 10px radius on a card.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** use the three button sizes exactly (56 / 48 / 36px) with their paired radii.",
+      "**Do** keep Signal Blue for the primary action and moving data only.",
+      "**Do** keep globe pin notes qualitative (what the data is, or 곧 열려요 for planned sources), never numeric.",
+      "**Do** label sample content 예시 and unbuilt features 곧 열려요 with grey chips or dashed outlines.",
+      "**Do** honour reduced motion: the globe stops rotating, arcs draw fully, flow dots disappear, and all transitions are removed.",
+      "**Do** tint every shadow navy (`rgb(0 23 51)`) and keep it soft.",
+      "**Do** set Korean with `word-break: keep-all` and negative tracking."
+    ],
+    "donts": [
+      "**Don't** use gradients, glass panels, or a dark hero.",
+      "**Don't** add shadows to cards, buttons, chips or inputs.",
+      "**Don't** introduce a second accent hue; status colours are for status only.",
+      "**Don't** add a second authored motion moment beside the globe; other motion is a 150-240ms state change.",
+      "**Don't** draw flow connectors as free curves or diagonals; they run at right angles and only the elbows are rounded (10px).",
+      "**Don't** mark anything 연결됨 or green unless a real call passed."
+    ]
+  }
+}

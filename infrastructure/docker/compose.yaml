@@ -1,0 +1,165 @@
+# UDCP infrastructure. Profiles: core (default), observability. cdc/airflow/nifi are designed in
+# docs/operations/infrastructure.md and added in Phase 2/3. Run via `make up` / `make up-obs`.
+# Images: official upstream only (no Bitnami). Pin digests before staging/prod.
+name: udcp
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  postgres:
+    <<: *restart
+    image: postgres:17
+    profiles: [core]
+    environment:
+      POSTGRES_USER: ${PG_ADMIN_USER}
+      POSTGRES_PASSWORD: ${PG_ADMIN_PASSWORD}
+      POSTGRES_DB: ${PG_DATABASE}
+      PG_APP_PASSWORD: ${PG_APP_PASSWORD}
+      PG_READER_PASSWORD: ${PG_READER_PASSWORD}
+      PG_MIGRATOR_PASSWORD: ${PG_MIGRATOR_PASSWORD}
+      PG_SYSTEM_PASSWORD: ${PG_SYSTEM_PASSWORD}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      TZ: UTC
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_replication_slots=10", "-c", "max_wal_senders=10",
+              "-c", "shared_preload_libraries=pg_stat_statements", "-c", "log_min_duration_statement=1000"]
+    ports: ["127.0.0.1:${PG_PORT}:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_ADMIN_USER} -d ${PG_DATABASE}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy: {resources: {limits: {memory: 2g}}}
+
+  keycloak:
+    <<: *restart
+    image: quay.io/keycloak/keycloak:26.8.3
+    profiles: [core]
+    # start-dev: HTTP on loopback only. Production uses `start` with TLS, a fixed hostname and its own realm export.
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KC_BOOTSTRAP_ADMIN_USERNAME: udcp-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_HOSTNAME: http://127.0.0.1:${KEYCLOAK_PORT}
+      KC_HEALTH_ENABLED: "true"
+      KEYCLOAK_DEV_TEST_CLIENT_SECRET: ${KEYCLOAK_DEV_TEST_CLIENT_SECRET}
+    volumes:
+      - ../keycloak/import:/opt/keycloak/data/import:ro
+    ports: ["127.0.0.1:${KEYCLOAK_PORT}:8080"]
+    depends_on: {postgres: {condition: service_healthy}}
+    healthcheck:
+      # image has no curl; probe the management port with bash /dev/tcp
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    deploy: {resources: {limits: {memory: 1g}}}
+
+  mailpit:
+    <<: *restart
+    image: axllent/mailpit:v1.35.1
+    profiles: [core]
+    # dev SMTP sink: sign-up verification and password-reset mail land here, never on the internet
+    ports: ["127.0.0.1:${MAILPIT_PORT}:8025", "127.0.0.1:${MAILPIT_SMTP_PORT}:1025"]
+    deploy: {resources: {limits: {memory: 128m}}}
+
+  valkey:
+    <<: *restart
+    image: valkey/valkey:8
+    profiles: [core]
+    environment:
+      VALKEY_PASSWORD: ${VALKEY_PASSWORD}
+    command: ["sh", "-c", "exec valkey-server --requirepass \"$$VALKEY_PASSWORD\" --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction"]
+    ports: ["127.0.0.1:${VALKEY_PORT}:6379"]
+    volumes: [valkeydata:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli -a \"$$VALKEY_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy: {resources: {limits: {memory: 384m}}}
+
+  # S3-compatible object storage for local dev (Apache-2.0). Production: AWS S3 / Ceph RGW. See ADR-0004.
+  s3:
+    <<: *restart
+    image: chrislusf/seaweedfs:latest
+    profiles: [core]
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json",
+              "-master.volumeSizeLimitMB=1024"]
+    ports: ["127.0.0.1:${S3_PORT}:8333"]
+    volumes:
+      - s3data:/data
+      - ../../.local/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9333/cluster/status || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    deploy: {resources: {limits: {memory: 1g}}}
+
+  # ---------- observability ----------
+  otel-collector:
+    <<: *restart
+    image: otel/opentelemetry-collector-contrib:latest
+    profiles: [observability]
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes: [../monitoring/otel-collector.yaml:/etc/otelcol/config.yaml:ro]
+    ports: ["127.0.0.1:${OTEL_GRPC_PORT}:4317", "127.0.0.1:${OTEL_HTTP_PORT}:4318"]
+    depends_on: [loki, tempo, prometheus]
+
+  prometheus:
+    <<: *restart
+    image: prom/prometheus:latest
+    profiles: [observability]
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--web.enable-remote-write-receiver",
+              "--storage.tsdb.retention.time=15d"]
+    volumes:
+      - ../monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus
+    ports: ["127.0.0.1:${PROMETHEUS_PORT}:9090"]
+
+  loki:
+    <<: *restart
+    image: grafana/loki:latest
+    profiles: [observability]
+    ports: ["127.0.0.1:${LOKI_PORT}:3100"]
+    volumes: [lokidata:/loki]
+
+  tempo:
+    <<: *restart
+    image: grafana/tempo:latest
+    profiles: [observability]
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ../monitoring/tempo.yaml:/etc/tempo.yaml:ro
+      - tempodata:/var/tempo
+
+  grafana:
+    <<: *restart
+    image: grafana/grafana:latest
+    profiles: [observability]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - ../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafanadata:/var/lib/grafana
+    ports: ["127.0.0.1:${GRAFANA_PORT}:3000"]
+    depends_on: [prometheus, loki, tempo]
+
+volumes:
+  pgdata: {}
+  valkeydata: {}
+  s3data: {}
+  promdata: {}
+  lokidata: {}
+  tempodata: {}
+  grafanadata: {}

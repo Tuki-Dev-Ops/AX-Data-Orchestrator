@@ -1,0 +1,446 @@
+{
+ "AI.AUTH_FAILED": {
+  "status": 502,
+  "retryable": false,
+  "recovery_action": "ROTATE_SECRET",
+  "ko": "AI Provider 인증에 실패했습니다."
+ },
+ "AI.BUDGET_EXCEEDED": {
+  "status": 402,
+  "retryable": false,
+  "recovery_action": "APPROVE_BUDGET",
+  "ko": "예산을 초과하여 승인이 필요합니다."
+ },
+ "AI.CONTENT_FILTERED": {
+  "status": 422,
+  "retryable": false,
+  "recovery_action": "NONE",
+  "ko": "AI Provider가 요청을 거부했습니다."
+ },
+ "AI.CONTEXT_OVERFLOW": {
+  "status": 422,
+  "retryable": false,
+  "recovery_action": "SHRINK_CONTEXT",
+  "ko": "입력이 AI 모델의 처리 한도를 초과했습니다."
+ },
+ "AI.DATA_CLASSIFICATION_BLOCKED": {
+  "status": 403,
+  "retryable": false,
+  "recovery_action": "NONE",
+  "ko": "데이터 분류 정책상 이 AI Provider로 보낼 수 없습니다."
+ },
+ "AI.INVALID_OUTPUT": {
+  "status": 502,
+  "retryable": false,
+  "recovery_action": "NONE",
+  "ko": "AI 결과가 요구 형식과 맞지 않습니다."
+ },
+ "AI.PROVIDER_UNAVAILABLE": {
+  "status": 503,
+  "retryable": true,
+  "recovery_action": "FALLBACK_PROVIDER",
+  "ko": "AI Provider를 사용할 수 없습니다."
+ },
+ "AI.RATE_LIMITED": {
+  "status": 429,
+  "retryable": true,
+  "recovery_action": "FALLBACK_PROVIDER",
+  "ko": "AI Provider 요청 한도를 초과했습니다."
+ },
+ "AUTH.EXPIRED": {
+  "status": 401,
+  "retryable": false,
+  "recovery_action": "ROTATE_SECRET",
+  "ko": "인증정보가 만료되었습니다. 키를 교체한 뒤 다시 시도하세요."
+ },
+ "AUTH.INVALID_CREDENTIALS": {
+  "status": 401,
+  "retryable": false,
+  "recovery_action": "ROTATE_SECRET",
+  "ko": "인증정보가 올바르지 않습니다. Integration Hub에서 키를 확인하세요."
+ },
+ "AUTH.MFA_REQUIRED": {
+  "status": 401,
+  "retryable": false,
+  "recovery_action": "REAUTHORIZE",
+  "ko": "추가 인증(MFA)이 필요합니다."
+ },
+ "AUTH.OAUTH_REFRESH_FAILED": {
+  "status": 401,
+  "retryable": false,
+  "recovery_action": "REAUTHORIZE",
+  "ko": "OAuth 토큰 갱신에 실패했습니다. 다시 승인하세요."
+ },
+ "AUTH.PROVIDER_UNAVAILABLE": {
+  "status": 503,
+  "retryable": true,
+  "recovery_action": "RETRY_BACKOFF",
+  "ko": "인증 서버에 연결할 수 없습니다. 잠시 후 다시 시도하세요."
+ },
+ "AUTH.UNAUTHENTICATED": {
+  "status": 401,
+  "retryable": false,
+  "recovery_action": "REAUTHORIZE",
+  "ko": "로그인이 필요합니다."
+ },
+ "CONFLICT.ALREADY_EXISTS": {
+  "status": 409,
+  "retryable": false,
+  "recovery_action": "FIX_INPUT",
+  "ko": "이미 같은 이름이 사용 중입니다. 다른 값을 입력하세요."
+ },
+ "CONFLICT.CONCURRENT_UPDATE": {
+  "status": 409,
+  "retryable": true,
+  "recovery_action": "RELOAD",
+  "ko": "다른 사용자가 먼저 수정했습니다. 새로고침 후 다시 시도하세요."
+ },
+ "CONFLICT.DUPLICATE_RUN": {
+  "status": 409,
+  "retryable": false,
+  "recovery_action": "NONE",
+  "ko": "같은 작업이 이미 실행 중입니다."
+ },
+ "CONFLICT.IDEMPOTENCY_IN_PROGRESS": {
+  "status": 409,
+  "retryable": true,
+  "recovery_action": "RELOAD",
+  "ko": "같은 요청을 처리하고 있습니다."
+ },
+ "CONFLICT.STATE_CHANGED": {
+  "status": 409,
+  "retryable": true,
+  "recovery_action": "RELOAD",
+  "ko": "상태가 이미 변경되었습니다. 새로고침 후 다시 시도하세요."
+ },
+ "DATA.DUPLICATE": {
+  "status": 409,
+  "retryable": false,
+  "recovery_action": "QUARANTINE_RECORDS",
+  "ko": "중복 데이터가 있습니다."
+ },
+ "DATA.INTEGRITY_VIOLATION": {
+  "status": 409,
+  "retryable": false,
+  "recovery_action": "FIX_SOURCE",
+  "ko": "데이터 정합성 규칙을 위반했습니다."
+ },
+ "DATA.RECONCILIATION_MISMATCH": {
+  "status": 409,
+  "retryable": false,
+  "recovery_action": "FIX_SOURCE",
+  "ko": "적재 전후 건수 또는 합계가 일치하지 않아 반영을 중단했습니다."
+ },
+ "DATA.REQUIRED_MISSING": {
+  "status": 422,
+  "retryable": false,
+  "recovery_action": "QUARANTINE_RECORDS",
+  "ko": "필수값이 비어 있는 레코드가 있습니다."
+ },
+ "DATA.TYPE_ERROR": {
+  "status": 422,
+  "retryable": false,
+  "recovery_action": "QUARANTINE_RECORDS",
+  "ko": "데이터 형식이 올바르지 않은 레코드가 있습니다."
+ },
+ "DB.CONNECTION_FAILED": {
+  "status": 502,
+  "retryable": true,
+  "recovery_action": "RETRY_BACKOFF",
+  "ko": "데이터베이스에 연결할 수 없습니다."
+ },
+ "DB.DEADLOCK": {
+  "status": 409,
+  "retryable": true,
+  "recovery_action": "RETRY_TX",
+  "ko": "동시 작업과 충돌했습니다. 자동으로 재시도합니다."
+ },
+ "DB.QUERY_ERROR": {
+  "status": 400,
+  "retryable": false,
+  "recovery_action": "FIX_QUERY",
+  "ko": "쿼리 실행 중 오류가 발생했습니다."
+ },
+ "DB.SERIALIZATION_FAILURE": {
+  "status": 409,
+  "retryable": true,
+  "recovery_action": "RETRY_TX",
+  "ko": "동시 작업과 충돌했습니다. 자동으로 재시도합니다."
+ },
+ "DB.TX_FAILED": {
+  "status": 500,
+  "retryable": true,
+  "recovery_action": "RETRY_TX",
+  "ko": "트랜잭션 처리에 실패했습니다."
+ },
+ "ENGINE.CIRCUIT_OPEN": {
+  "status": 503,
+  "retryable": true,
+  "recovery_action": "WAIT_ENGINE",
+  "ko": "반복 장애로 엔진 호출을 일시 중단했습니다."
+ },
+ "ENGINE.JOB_FAILED": {
+  "status": 502,
+  "retryable": false,
+  "recovery_action": "RECONCILE",
+  "ko": "외부 엔진의 작업이 실패했습니다."
+ },
+ "ENGINE.STATE_UNKNOWN": {
+  "status": 502,
+  "retryable": false,
+  "recovery_action": "RECONCILE",
+  "ko": "외부 엔진의 작업 상태를 확인할 수 없습니다."
+ },
+ "ENGINE.UNAVAILABLE": {
+  "status": 503,
+  "retryable": true,
+  "recovery_action": "WAIT_ENGINE",
+  "ko": "외부 처리 엔진을 사용할 수 없습니다."
+ },
+ "FILE.CORRUPT": {
+  "status": 422,
+  "retryable": false,
+  "recovery_action": "FIX_FILE",
+  "ko": "파일이 손상되었습니다."
+ },
+ "FILE.ENCODING": {
+  "status": 422,
+  "retryable": false,
+  "recovery_action": "FIX_FILE",
+  "ko": "파일 인코딩을 읽을 수 없습니다."
+ },
+ "FILE.MALICIOUS": {
+  "status": 422,
+  "retryable": false,
+  "recovery_action": "FIX_FILE",
+  "ko": "안전하지 않은 파일로 판단되어 차단했습니다."
+ },
+ "FILE.TOO_LARGE": {
+  "status": 413,
+  "retryable": false,
+  "recovery_action": "FIX_FILE",
+  "ko": "파일이 허용 크기를 초과했습니다."
+ },
+ "FILE.UNSUPPORTED_FORMAT": {
+  "status": 415,
+  "retryable": false,
+  "recovery_action": "FIX_FILE",
+  "ko": "지원하지 않는 파일 형식입니다."
+ },
+ "INTERNAL.UNEXPECTED": {
+  "status": 500,
+  "retryable": false,
+  "recovery_action": "CONTACT_ADMIN",
+  "ko": "예상하지 못한 오류가 발생했습니다. 추적 ID를 관리자에게 전달하세요."
+ },
+ "NET.CONNECT_REFUSED": {
+  "status": 502,
+  "retryable": true,
+  "recovery_action": "RETRY_BACKOFF",
+  "ko": "대상 서버가 연결을 거부했습니다."
+ },
+ "NET.DNS_FAILED": {
+  "status": 502,
+  "retryable": true,
+  "recovery_action": "CHECK_ENDPOINT",
+  "ko": "대상 주소를 찾을 수 없습니다(DNS)."
+ },
+ "NET.EGRESS_BLOCKED": {
+  "status": 403,
+  "retryable": false,
+  "recovery_action": "CHECK_ENDPOINT",
+  "ko": "허용되지 않은 대상 주소입니다."
+ },
+ "NET.RESET": {
+  "status": 502,
+  "retryable": true,
+  "recovery_action": "RETRY_BACKOFF",
+  "ko": "연결이 중간에 끊어졌습니다."
+ },
+ "NET.TLS_FAILED": {
+  "status": 502,
+  "retryable": true,
+  "recovery_action": "CHECK_ENDPOINT",
+  "ko": "보안 연결(TLS)에 실패했습니다."
+ },
+ "NET.UNEXPECTED_RESPONSE": {
+  "status": 502,
+  "retryable": false,
+  "recovery_action": "CHECK_ENDPOINT",
+  "ko": "연결 대상이 예상하지 못한 응답을 보냈습니다. 주소와 설정을 확인하세요."
+ },
+ "PERM.DATA_EXPORT_BLOCKED": {
+  "status": 403,
+  "retryable": false,
+  "recovery_action": "REQUEST_ACCESS",
+  "ko": "데이터 분류 정책에 따라 반출이 차단되었습니다."
+ },
+ "PERM.DENIED": {
+  "status": 403,
+  "retryable": false,
+  "recovery_action": "REQUEST_ACCESS",
+  "ko": "이 작업을 수행할 권한이 없습니다."
+ },
+ "PERM.SCOPE_MISSING": {
+  "status": 403,
+  "retryable": false,
+  "recovery_action": "REQUEST_ACCESS",
+  "ko": "필요한 권한 범위가 없습니다."
+ },
+ "RATE.LIMITED": {
+  "status": 429,
+  "retryable": true,
+  "recovery_action": "WAIT_RETRY_AFTER",
+  "ko": "요청 한도를 초과했습니다. 잠시 후 자동으로 재시도합니다."
+ },
+ "RATE.QUOTA_EXCEEDED": {
+  "status": 429,
+  "retryable": false,
+  "recovery_action": "RAISE_QUOTA",
+  "ko": "사용 할당량을 모두 사용했습니다."
+ },
+ "RES.CPU_THROTTLED": {
+  "status": 503,
+  "retryable": true,
+  "recovery_action": "SCALE",
+  "ko": "처리 자원이 부족합니다."
+ },
+ "RES.MEMORY": {
+  "status": 503,
+  "retryable": true,
+  "recovery_action": "SCALE",
+  "ko": "메모리가 부족합니다."
+ },
+ "RES.QUEUE_BACKLOG": {
+  "status": 503,
+  "retryable": true,
+  "recovery_action": "SCALE",
+  "ko": "대기 중인 작업이 많아 지연되고 있습니다."
+ },
+ "RES.STORAGE_FULL": {
+  "status": 507,
+  "retryable": true,
+  "recovery_action": "FREE_SPACE",
+  "ko": "저장 공간이 부족합니다."
+ },
+ "SCHEMA.INCOMPATIBLE_CDC": {
+  "status": 409,
+  "retryable": false,
+  "recovery_action": "APPROVE_SCHEMA_CHANGE",
+  "ko": "CDC 스키마가 호환되지 않습니다."
+ },
+ "SCHEMA.MISMATCH": {
+  "status": 409,
+  "retryable": false,
+  "recovery_action": "APPROVE_SCHEMA_CHANGE",
+  "ko": "원본 스키마가 등록된 스키마와 다릅니다."
+ },
+ "SCHEMA.UNAPPROVED_CHANGE": {
+  "status": 409,
+  "retryable": false,
+  "recovery_action": "APPROVE_SCHEMA_CHANGE",
+  "ko": "승인되지 않은 스키마 변경이 감지되어 적재를 중단했습니다."
+ },
+ "SQL.FORBIDDEN_STATEMENT": {
+  "status": 403,
+  "retryable": false,
+  "recovery_action": "FIX_QUERY",
+  "ko": "허용되지 않은 SQL 문입니다(조회만 가능)."
+ },
+ "SQL.MULTI_STATEMENT": {
+  "status": 400,
+  "retryable": false,
+  "recovery_action": "FIX_QUERY",
+  "ko": "한 번에 하나의 SQL 문만 실행할 수 있습니다."
+ },
+ "SQL.SYNTAX": {
+  "status": 400,
+  "retryable": false,
+  "recovery_action": "FIX_QUERY",
+  "ko": "SQL 문법 오류입니다."
+ },
+ "SQL.TIMEOUT": {
+  "status": 504,
+  "retryable": true,
+  "recovery_action": "FIX_QUERY",
+  "ko": "SQL 실행 시간이 초과되었습니다."
+ },
+ "STATE.INVALID_TRANSITION": {
+  "status": 409,
+  "retryable": false,
+  "recovery_action": "NONE",
+  "ko": "현재 상태에서는 이 작업을 할 수 없습니다."
+ },
+ "TENANT.CONTEXT_MISSING": {
+  "status": 500,
+  "retryable": false,
+  "recovery_action": "CONTACT_ADMIN",
+  "ko": "테넌트 정보가 없어 요청을 처리할 수 없습니다."
+ },
+ "TENANT.LAST_OWNER": {
+  "status": 409,
+  "retryable": false,
+  "recovery_action": "FIX_INPUT",
+  "ko": "워크스페이스에는 소유자가 최소 1명 있어야 합니다. 다른 소유자를 먼저 지정하세요."
+ },
+ "TENANT.SELECTION_REQUIRED": {
+  "status": 400,
+  "retryable": false,
+  "recovery_action": "FIX_INPUT",
+  "ko": "작업할 워크스페이스를 선택하세요."
+ },
+ "TIMEOUT.CONNECT": {
+  "status": 504,
+  "retryable": true,
+  "recovery_action": "RETRY_BACKOFF",
+  "ko": "연결 시간이 초과되었습니다."
+ },
+ "TIMEOUT.JOB_DEADLINE": {
+  "status": 504,
+  "retryable": true,
+  "recovery_action": "INCREASE_TIMEOUT",
+  "ko": "작업 제한 시간을 초과했습니다."
+ },
+ "TIMEOUT.READ": {
+  "status": 504,
+  "retryable": true,
+  "recovery_action": "RETRY_BACKOFF",
+  "ko": "응답 대기 시간이 초과되었습니다."
+ },
+ "VAL.INVALID_CONFIG": {
+  "status": 422,
+  "retryable": false,
+  "recovery_action": "FIX_INPUT",
+  "ko": "설정값이 올바르지 않습니다."
+ },
+ "VAL.INVALID_INPUT": {
+  "status": 422,
+  "retryable": false,
+  "recovery_action": "FIX_INPUT",
+  "ko": "입력값이 올바르지 않습니다."
+ },
+ "VAL.INVITATION_INVALID": {
+  "status": 400,
+  "retryable": false,
+  "recovery_action": "REQUEST_ACCESS",
+  "ko": "초대 링크가 만료되었거나 이미 사용되었거나, 로그인한 계정의 이메일과 다릅니다. 초대한 사람에게 다시 요청하세요."
+ },
+ "VAL.METHOD_NOT_ALLOWED": {
+  "status": 405,
+  "retryable": false,
+  "recovery_action": "FIX_INPUT",
+  "ko": "지원하지 않는 요청 방식입니다."
+ },
+ "VAL.NOT_FOUND": {
+  "status": 404,
+  "retryable": false,
+  "recovery_action": "FIX_INPUT",
+  "ko": "요청한 대상을 찾을 수 없습니다."
+ },
+ "VAL.SECRET_REQUIRED": {
+  "status": 409,
+  "retryable": false,
+  "recovery_action": "FIX_INPUT",
+  "ko": "먼저 키를 입력하세요."
+ }
+}
