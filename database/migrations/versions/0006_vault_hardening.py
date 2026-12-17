@@ -18,8 +18,14 @@ depends_on = None
 def upgrade() -> None:
     op.execute("""
     alter table platform.connections add constraint connections_id_tenant unique (id, tenant_id);
+    -- FK validation scans every row as the owner; under FORCE RLS that calls current_tenant() and
+    -- raises on a fresh DB. Lift FORCE for the check only, inside this transaction.
+    alter table platform.secret_versions no force row level security;
+    alter table platform.connections no force row level security;
     alter table platform.secret_versions add constraint secret_versions_connection_tenant
       foreign key (connection_id, tenant_id) references platform.connections (id, tenant_id);
+    alter table platform.connections force row level security;
+    alter table platform.secret_versions force row level security;
 
     revoke update, delete on platform.secret_versions from udcp_app;
     grant update (status) on platform.secret_versions to udcp_app;
