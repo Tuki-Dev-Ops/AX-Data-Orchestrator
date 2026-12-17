@@ -127,3 +127,14 @@
 /* Service menu: rises in from an already-laid-out position; hidden panels take no focus. */
 .menu-panel { visibility: hidden; opacity: 0; translate: 0 -6px; transition: opacity 160ms var(--ease-out), translate 160ms var(--ease-out), visibility 0s 160ms; }
 .menu-panel[data-open] { visibility: visible; opacity: 1; translate: 0 0; transition: opacity 200ms var(--ease-out), translate 200ms var(--ease-out); }
+
+/* Inner pages: a faint blue morning light behind the statement, the product shown in a window. */
+.hero-wash { background: radial-gradient(56% 70% at 50% 0%, #ebf3fe 0%, rgb(235 243 254 / 0.55) 38%, rgb(255 255 255 / 0) 100%); }
+.window { box-shadow: 0 1px 2px rgb(0 23 51 / 0.04), 0 12px 24px -8px rgb(0 23 51 / 0.06), 0 40px 80px -24px rgb(0 23 51 / 0.16); }
+.canvas-dots { background-image: radial-gradient(circle, #d9dee4 1px, transparent 1.3px); background-size: 20px 20px; background-position: 10px 10px; }
+.cta-panel { background: linear-gradient(155deg, #4a8af5 0%, #2a6de6 50%, #1a4fb8 100%); }
+.cta-panel::before {
+  content: ""; position: absolute; inset: 0; opacity: 0.5;
+  background-image: radial-gradient(circle, rgb(255 255 255 / 0.22) 1px, transparent 1.3px); background-size: 22px 22px;
+  mask-image: radial-gradient(70% 90% at 50% 100%, #000, transparent);
+}

@@ -1,0 +1,157 @@
+/* Nexus login: same tokens as apps/control-center/src/index.css (white room, one blue signal, Pretendard). */
+@font-face { font-family: "Pretendard"; font-weight: 400; font-display: swap; src: url("../fonts/Pretendard-Regular.subset.woff2") format("woff2"); }
+@font-face { font-family: "Pretendard"; font-weight: 600; font-display: swap; src: url("../fonts/Pretendard-SemiBold.subset.woff2") format("woff2"); }
+@font-face { font-family: "Pretendard"; font-weight: 700; font-display: swap; src: url("../fonts/Pretendard-Bold.subset.woff2") format("woff2"); }
+
+:root {
+  --nx-primary: #2a6de6; --nx-press: #1f5bcc; --nx-weak: #ebf3fe; --nx-link: #1d5fd6;
+  --nx-ink: #191f28; --nx-body: #4e5968; --nx-sub: #646e7b; --nx-line: #e5e8eb; --nx-field: #f2f4f6;
+  --nx-err: #c4202e; --nx-err-weak: #ffeeee; --nx-ok: #08764a; --nx-ok-weak: #e8f7ef;
+  --nx-font: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  --nx-panel: min(44vw, 640px);
+  --pf-v5-global--FontFamily--text: var(--nx-font);
+  --pf-v5-global--FontFamily--heading: var(--nx-font);
+  --pf-v5-global--link--Color: var(--nx-link);
+  --pf-v5-global--link--Color--hover: var(--nx-press);
+  --pf-v5-global--primary-color--100: var(--nx-primary);
+}
+
+html.login-pf, body#keycloak-bg { background: #fff !important; }
+body#keycloak-bg {
+  font-family: var(--nx-font); color: var(--nx-ink); letter-spacing: -0.01em; word-break: keep-all;
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+}
+::selection { background: var(--nx-weak); }
+:focus-visible { outline: 2px solid var(--nx-primary); outline-offset: 2px; }
+
+/* ---- layout: one centred column; from 1024px a brand panel takes the left side ---- */
+.pf-v5-c-login { min-height: 100vh; min-height: 100svh; display: flex; align-items: center; justify-content: center; padding: 48px 24px; background: none; }
+.pf-v5-c-login__container { display: block; width: 100%; max-width: 400px; margin: 0 auto; padding: 0; grid-template-columns: none; }
+#kc-header { margin: 0 0 40px; padding: 0; }
+#kc-header-wrapper {
+  display: block; width: 130px; height: 40px; padding: 0;
+  background: url("../img/nexus-logo.svg") no-repeat left center / contain;
+  font-size: 0; color: transparent; /* the realm name stays in the DOM for screen readers; the logo draws it */
+}
+.pf-v5-c-login__main { margin: 0; padding: 0; background: transparent; box-shadow: none; grid-area: auto; }
+.pf-v5-c-login__main-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0; margin: 0 0 32px; border: 0; }
+#kc-page-title { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.3; letter-spacing: -0.035em; color: var(--nx-ink); }
+.pf-v5-c-login__main-body, .pf-v5-c-login__main-footer { padding: 0; }
+
+@media (min-width: 1024px) {
+  body#keycloak-bg::before {
+    content: ""; position: fixed; inset: 0 auto 0 0; width: var(--nx-panel); z-index: 0;
+    background:
+      url("../img/nexus-logo-white.svg") 56px 52px / 130px 40px no-repeat,
+      url("../img/routes.svg") center / cover no-repeat,
+      linear-gradient(155deg, #4a8af5 0%, #2a6de6 48%, #1a4fb8 100%);
+  }
+  body#keycloak-bg::after {
+    content: "어디에 있든 모든 데이터,\A하나의 플랫폼으로"; white-space: pre; position: fixed; z-index: 1;
+    left: 56px; bottom: 64px; width: calc(var(--nx-panel) - 112px);
+    font: 700 34px/1.32 var(--nx-font); letter-spacing: -0.035em; color: #fff;
+  }
+  html[lang="en"] body#keycloak-bg::after { content: "All your data, wherever it lives,\Ain one platform"; }
+  .pf-v5-c-login { padding-left: calc(var(--nx-panel) + 24px); }
+  /* the panel already carries the logo; keep the realm name for assistive tech only */
+  #kc-header { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+}
+
+/* ---- language switch: small and quiet ---- */
+.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control { width: auto; min-height: 36px; background: transparent; border-radius: 10px; }
+.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control::before,
+.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control::after { border: 0 !important; }
+.pf-v5-c-login__main-header-utilities select { height: 36px; padding: 0 28px 0 10px; font-size: 14px; color: var(--nx-sub); background: transparent; }
+.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control:hover { background: var(--nx-field); }
+
+/* ---- form ---- */
+.pf-v5-c-form { --pf-v5-c-form--GridGap: 20px; }
+.pf-v5-c-form__label-text { font-size: 14px; font-weight: 600; color: var(--nx-body); }
+.pf-v5-c-form__label-required { color: var(--nx-err); }
+
+.pf-v5-c-login__main-body .pf-v5-c-form-control {
+  min-height: 56px; border-radius: 14px; background: var(--nx-field);
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+.pf-v5-c-login__main-body .pf-v5-c-form-control::before,
+.pf-v5-c-login__main-body .pf-v5-c-form-control::after { border: 0 !important; }
+.pf-v5-c-login__main-body .pf-v5-c-form-control > input,
+.pf-v5-c-login__main-body .pf-v5-c-form-control > select,
+.pf-v5-c-login__main-body .pf-v5-c-form-control > textarea {
+  min-height: 56px; padding: 0 16px; font-size: 16px; color: var(--nx-ink); background: transparent; caret-color: var(--nx-primary);
+}
+.pf-v5-c-login__main-body .pf-v5-c-form-control > input::placeholder { color: #8b95a1; }
+.pf-v5-c-login__main-body .pf-v5-c-form-control:hover { background: #ebeef1; }
+.pf-v5-c-login__main-body .pf-v5-c-form-control:focus-within { background: #fff; box-shadow: inset 0 0 0 2px var(--nx-primary); }
+.pf-v5-c-login__main-body .pf-v5-c-form-control.pf-m-error,
+.pf-v5-c-login__main-body .pf-v5-c-form-control:has(input[aria-invalid="true"]) { background: var(--nx-err-weak); box-shadow: inset 0 0 0 2px var(--nx-err); }
+.kc-feedback-text, .pf-v5-c-helper-text__item-text.pf-m-error { color: var(--nx-err); font-size: 14px; }
+input:-webkit-autofill { -webkit-box-shadow: 0 0 0 100px var(--nx-field) inset; -webkit-text-fill-color: var(--nx-ink); }
+
+/* password field + show button sit side by side as two soft blocks */
+.pf-v5-c-login__main-body .pf-v5-c-input-group { gap: 8px; }
+.pf-v5-c-login__main-body .pf-v5-c-button.pf-m-control {
+  min-width: 56px; height: 56px; border-radius: 14px; background: var(--nx-field); color: var(--nx-sub);
+}
+.pf-v5-c-login__main-body .pf-v5-c-button.pf-m-control::after { border: 0 !important; }
+.pf-v5-c-login__main-body .pf-v5-c-button.pf-m-control:hover { background: #e5e8eb; color: var(--nx-ink); }
+
+/* remember me / forgot password row */
+.pf-v5-c-form__group .pf-v5-c-check__label { font-size: 14px; color: var(--nx-body); }
+.pf-v5-c-check__input { accent-color: var(--nx-primary); width: 18px; height: 18px; }
+
+/* ---- buttons ---- */
+.pf-v5-c-button { font-family: var(--nx-font); transition: background-color 150ms ease, transform 150ms ease; }
+.pf-v5-c-button:active { transform: scale(0.98); }
+.pf-v5-c-button.pf-m-primary {
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--nx-primary);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--nx-press);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--nx-press);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--nx-press);
+  min-height: 56px; border-radius: 16px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em;
+}
+.pf-v5-c-button.pf-m-secondary, .pf-v5-c-button.pf-m-tertiary {
+  --pf-v5-c-button--m-secondary--Color: var(--nx-ink);
+  --pf-v5-c-button--m-secondary--BackgroundColor: var(--nx-field);
+  --pf-v5-c-button--m-secondary--hover--BackgroundColor: #e5e8eb;
+  --pf-v5-c-button--m-tertiary--Color: var(--nx-ink);
+  --pf-v5-c-button--m-tertiary--BackgroundColor: var(--nx-field);
+  min-height: 56px; border-radius: 16px; font-size: 16px; font-weight: 600; color: var(--nx-ink); background: var(--nx-field);
+}
+.pf-v5-c-button.pf-m-secondary::after, .pf-v5-c-button.pf-m-tertiary::after { border: 0 !important; }
+.pf-v5-c-button.pf-m-link { color: var(--nx-link); font-weight: 600; }
+.pf-v5-c-form__actions { display: grid; gap: 8px; margin: 8px 0 0; }
+.pf-v5-c-form__actions .pf-v5-c-button { margin: 0; width: 100%; }
+.pf-v5-c-button.pf-m-block { display: inline-flex; align-items: center; justify-content: center; }
+#kc-select-try-another-way-form .pf-v5-c-button, #try-another-way { display: inline-flex; align-items: center; justify-content: center; width: 100%; }
+
+/* ---- links and footer ---- */
+.pf-v5-c-login__main a { color: var(--nx-link); font-weight: 600; text-underline-offset: 3px; }
+.pf-v5-c-login__main a:hover { color: var(--nx-press); }
+.pf-v5-c-login__main-footer { margin-top: 28px; }
+.pf-v5-c-login__main-footer-band { --pf-v5-c-login__main-footer-band--BorderTopColor: transparent; border-top: 0; padding: 0; margin: 0; }
+.pf-v5-c-login__main-footer-band-item { margin: 0; font-size: 15px; color: var(--nx-body); text-align: center; }
+#kc-info { padding: 0; }
+#kc-registration-container, #kc-registration { text-align: center; font-size: 15px; color: var(--nx-body); }
+#kc-select-try-another-way-form { margin-top: 16px; text-align: center; font-size: 14px; }
+
+/* "or" divider + social sign-in */
+#kc-social-providers h2, #kc-social-providers h4 { font-size: 14px; font-weight: 600; color: var(--nx-sub); text-align: center; }
+#kc-social-providers .pf-v5-c-button { justify-content: center !important; gap: 10px; }
+
+/* ---- alerts ---- */
+.pf-v5-c-alert {
+  --pf-v5-c-alert--BoxShadow: none; --pf-v5-c-alert--BorderTopWidth: 0;
+  border-radius: 14px; padding: 14px 16px; box-shadow: none; border: 0; background: var(--nx-field);
+}
+.pf-v5-c-alert::before { display: none; }
+.pf-v5-c-alert.pf-m-danger { background: var(--nx-err-weak); --pf-v5-c-alert__title--Color: var(--nx-err); }
+.pf-v5-c-alert.pf-m-success { background: var(--nx-ok-weak); --pf-v5-c-alert__title--Color: var(--nx-ok); }
+.pf-v5-c-alert.pf-m-info, .pf-v5-c-alert.pf-m-warning { background: var(--nx-weak); --pf-v5-c-alert__title--Color: var(--nx-link); }
+.pf-v5-c-alert__title { font-size: 14px; font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) { .pf-v5-c-button, .pf-v5-c-form-control { transition: none; } .pf-v5-c-button:active { transform: none; } }
+
+/* The rounded field draws the focus ring; the bare input inside must not add a square one. */
+.pf-v5-c-login__main-body .pf-v5-c-form-control > input:focus-visible,
+.pf-v5-c-login__main-body .pf-v5-c-form-control > select:focus-visible { outline: none; }

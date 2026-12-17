@@ -3,7 +3,7 @@ import { Icon, type IconName } from '../../lib/icons'
 import { btn, Chip } from '../../lib/ui'
 import { WorldMap } from '../WorldMap'
 import { APIS, DATA, PRODUCTS, TOTAL } from './data'
-import { CtaBand, Link, ServiceTile, SiteShell, SoonList, type SiteProps } from './Shell'
+import { Link, ServiceTile, SiteShell, SoonList, type SiteProps } from './Shell'
 import { AgentSample, AutomationSample, FlowCanvas } from './visuals'
 
 export function Home(p: SiteProps) {
@@ -96,7 +96,11 @@ export function Home(p: SiteProps) {
         </div>
       </section>
 
-      <CtaBand onStart={p.onStart} signedIn={p.signedIn} />
+      <section data-reveal className="mx-auto max-w-[1200px] px-6 py-24 text-center md:py-32">
+        <h2 className="text-[32px] font-bold leading-tight md:text-[44px]">지금 워크스페이스를 만들어 보세요</h2>
+        <p className="mt-4 text-[17px] text-body">팀원은 메일로 초대하면 돼요.</p>
+        <button className={`${btn('primary', 'lg')} mt-10`} onClick={p.onStart}>{cta}</button>
+      </section>
     </SiteShell>
   )
 }

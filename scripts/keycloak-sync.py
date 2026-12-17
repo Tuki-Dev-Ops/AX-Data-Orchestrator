@@ -57,6 +57,7 @@ def main() -> None:
     ok(call("PUT", REALM, {"ssoSessionIdleTimeout": 1800, "ssoSessionMaxLifespan": 36000,
                            "revokeRefreshToken": True, "refreshTokenMaxReuse": 0, "accessTokenLifespan": 300}, t)[0],
        "realm: session idle 30m / max 10h, single-use refresh tokens, access token 5m")
+    ok(call("PUT", REALM, {"loginTheme": "nexus", "displayName": "Nexus"}, t)[0], "realm: Nexus login theme and display name")
     ok(call("PUT", REALM, {"registrationAllowed": dev_local, "resetPasswordAllowed": dev_local}, t)[0],
        "realm: local registration and password reset " + ("ON (development, no Google credentials)" if dev_local else "off"))
 

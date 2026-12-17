@@ -4,7 +4,7 @@ import { Icon, type IconName } from '../../lib/icons'
 import { RESULT_TEXT, STATE } from '../../lib/labels'
 import { Chip } from '../../lib/ui'
 import { AI, MYSQL, PG, S3, WORK } from './data'
-import { CtaBand, PageHero, SiteShell, Split, type SiteProps } from './Shell'
+import { CtaBand, Features, PageHero, SiteShell, type SiteProps } from './Shell'
 
 // What each protocol family checks when a connection is saved. Mirrors the real probes (dbprobe, s3probe, egress).
 const FAMILIES: [IconName, string, string, string[]][] = [
@@ -21,32 +21,25 @@ export function Connect(p: SiteProps) {
       <PageHero {...p} title={<>어디에 있든,<br />연결 방식 그대로</>} visual={<CheckSample />}
         lead="API, 데이터베이스, 파일 저장소를 키 하나로 연결해요. 저장하는 순간 실제로 접속해 보고, 됐는지 안 됐는지 그 자리에서 알려 드려요." />
 
-      <Split title={<>네 가지 방식으로<br />연결해요</>}>
-        <ul className="divide-y divide-grey-200 border-y border-grey-200">
-          {FAMILIES.map(([i, t, d, list], n) => (
-            <li key={t} data-reveal style={{ '--i': n } as CSSProperties} className="grid grid-cols-[40px_1fr] gap-x-5 py-8">
-              <Icon name={i} className="mt-0.5 size-7 text-primary" />
-              <h3 className="text-[20px] font-bold">{t}</h3>
-              <p className="col-start-2 mt-2 text-[16px] leading-[1.75] text-body">{d}</p>
-              <ul className="col-start-2 mt-4 flex flex-wrap gap-1.5">
-                {list.map((s) => <li key={s} className="rounded-lg bg-grey-100 px-2.5 py-1 text-[13px] font-medium text-body">{s}</li>)}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      </Split>
+      <Features title={<>네 가지 방식으로<br />연결해요</>} lead="서비스마다 따로 만들지 않고 연결 방식 단위로 지원해요. 같은 방식을 쓰는 서비스는 그대로 연결돼요."
+        items={FAMILIES.map(([i, t, d, list]) => [i, t, <>{d}<span className="mt-4 flex flex-wrap gap-1.5">{list.map((s) => <span key={s} className="rounded-lg bg-grey-100 px-2.5 py-1 text-[13px] font-medium text-body">{s}</span>)}</span></>])} />
 
-      <Split grey title={<>결과는<br />있는 그대로 알려 드려요</>}>
-        <p data-reveal className="max-w-xl text-[17px] leading-[1.75] text-body">‘연결됨’은 실제 접속에 성공했을 때만 보여 드려요. 실패하면 무엇을 고치면 되는지 같이 알려 드려요.</p>
-        <ul className="mt-8 grid gap-2">
-          {RESULTS.map((r, n) => (
-            <li key={r} data-reveal style={{ '--i': n } as CSSProperties} className="flex flex-col gap-2 rounded-2xl bg-white px-5 py-4 ring-1 ring-grey-200 sm:flex-row sm:items-center sm:gap-4">
-              <span className="w-32 shrink-0"><Chip tone={STATE[r][1]}>{STATE[r][0]}</Chip></span>
-              <span className="text-[15px] text-body">{RESULT_TEXT[r]}</span>
-            </li>
-          ))}
-        </ul>
-      </Split>
+      <section className="bg-grey-50">
+        <div className="mx-auto grid max-w-[1200px] gap-12 px-6 py-24 md:grid-cols-[5fr_7fr] md:gap-16 md:py-32">
+          <div>
+            <h2 data-reveal className="text-[30px] font-bold leading-[1.25] tracking-[-0.03em] md:sticky md:top-28 md:text-[42px]">결과는<br />있는 그대로 알려 드려요</h2>
+            <p data-reveal style={{ '--i': 1 } as CSSProperties} className="mt-5 max-w-md text-[17px] leading-[1.75] text-body md:sticky md:top-[15.5rem]">‘연결됨’은 실제 접속에 성공했을 때만 보여 드려요. 실패하면 무엇을 고치면 되는지 같이 알려 드려요.</p>
+          </div>
+          <ul className="grid gap-2">
+            {RESULTS.map((r, n) => (
+              <li key={r} data-reveal style={{ '--i': n } as CSSProperties} className="flex flex-col gap-2 rounded-2xl bg-white px-5 py-4 ring-1 ring-grey-200 sm:flex-row sm:items-center sm:gap-4">
+                <span className="w-32 shrink-0"><Chip tone={STATE[r][1]}>{STATE[r][0]}</Chip></span>
+                <span className="text-[15px] text-body">{RESULT_TEXT[r]}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
 
       <CtaBand {...p} title="첫 데이터를 연결해 보세요" />
     </SiteShell>

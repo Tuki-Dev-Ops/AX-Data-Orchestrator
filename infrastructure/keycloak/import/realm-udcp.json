@@ -1,6 +1,7 @@
 {
   "realm": "udcp",
   "displayName": "Nexus",
+  "loginTheme": "nexus",
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": false,

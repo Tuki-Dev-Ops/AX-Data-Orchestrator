@@ -164,56 +164,72 @@ function Footer({ cta, signedIn, onStart, onLogin }: NavProps) {
   )
 }
 
-/** Top of every inner page: what it is, whether it is open yet, the next action, and a picture of it. */
+/** Top of every inner page: centred statement, open-or-not, next action, then the product in a window frame. */
 export function PageHero({ title, lead, live = true, visual, onStart, signedIn }: { title: ReactNode; lead: string; live?: boolean; visual?: ReactNode; onStart: () => void; signedIn: boolean }) {
   return (
-    <section className="border-b border-grey-100">
-      <div className={`mx-auto grid max-w-[1200px] items-center gap-12 px-6 py-16 md:py-24 ${visual ? 'md:grid-cols-[1fr_1.05fr] md:gap-16' : ''}`}>
-        <div>
-          {!live && <div data-reveal className="mb-5"><Chip tone="blue">곧 열려요</Chip></div>}
-          <h1 data-reveal className="max-w-2xl text-[36px] font-bold leading-[1.2] tracking-[-0.035em] text-balance md:text-[52px]">{title}</h1>
-          <p data-reveal style={{ '--i': 1 } as CSSProperties} className="mt-6 max-w-[34rem] text-[17px] leading-[1.75] text-body md:text-[19px]">{lead}</p>
-          <div data-reveal style={{ '--i': 2 } as CSSProperties} className="mt-9 flex flex-wrap gap-3">
-            {live
-              ? <button className={btn('primary', 'lg')} onClick={onStart}>{signedIn ? '콘솔로 가기' : '무료로 시작하기'}</button>
-              : <Link to="/services/connect" className={btn('primary', 'lg')}>지금은 데이터 연결부터</Link>}
-            <Link to="/integrations" className={btn('grey', 'lg')}>연결 서비스 보기</Link>
-          </div>
+    <section className="relative overflow-hidden">
+      <div aria-hidden="true" className="hero-wash pointer-events-none absolute inset-x-0 top-0 h-[640px]" />
+      <div className="relative mx-auto max-w-[1200px] px-6 pt-20 text-center md:pt-28">
+        {!live && <div data-reveal className="mb-6 flex justify-center"><Chip tone="blue">곧 열려요</Chip></div>}
+        <h1 data-reveal className="mx-auto max-w-3xl text-[38px] font-bold leading-[1.18] tracking-[-0.04em] text-balance md:text-[60px]">{title}</h1>
+        <p data-reveal style={{ '--i': 1 } as CSSProperties} className="mx-auto mt-6 max-w-[36rem] text-[17px] leading-[1.75] text-body md:text-[19px]">{lead}</p>
+        <div data-reveal style={{ '--i': 2 } as CSSProperties} className="mt-10 flex flex-wrap justify-center gap-3">
+          {live
+            ? <button className={btn('primary', 'lg')} onClick={onStart}>{signedIn ? '콘솔로 가기' : '무료로 시작하기'}</button>
+            : <Link to="/services/connect" className={btn('primary', 'lg')}>지금은 데이터 연결부터</Link>}
+          <Link to="/integrations" className={btn('grey', 'lg')}>연결 서비스 보기</Link>
         </div>
-        {visual && (
-          <figure data-reveal style={{ '--i': 1 } as CSSProperties} className="rounded-[var(--radius-card)] bg-grey-50 p-5 ring-1 ring-grey-100 md:p-8">
-            {visual}
-            <figcaption className="mt-4 text-right text-[13px] text-sub">예시 화면</figcaption>
+      </div>
+      {visual ? (
+        <div className="relative mx-auto max-w-[820px] px-5 pb-24 pt-16 md:pb-32 md:pt-20">
+          <figure data-reveal style={{ '--i': 3 } as CSSProperties} className="window rounded-[28px] bg-white p-2 ring-1 ring-grey-200/80">
+            <figcaption className="flex items-center gap-1.5 px-4 pb-2.5 pt-2">
+              <span className="size-2.5 rounded-full bg-grey-200" /><span className="size-2.5 rounded-full bg-grey-200" /><span className="size-2.5 rounded-full bg-grey-200" />
+              <span className="ml-auto text-[12px] font-medium text-sub">예시 화면</span>
+            </figcaption>
+            <div className="canvas-dots rounded-[22px] bg-grey-50 px-5 py-8 md:px-12 md:py-12"><div className="mx-auto max-w-[520px]">{visual}</div></div>
           </figure>
-        )}
+        </div>
+      ) : <div className="pb-20 md:pb-28" />}
+    </section>
+  )
+}
+
+/** Feature grid: hairline-topped columns, no cards. The page body when a set of facts is the content. */
+export function Features({ title, lead, items, grey = false }: { title: ReactNode; lead?: string; items: [IconName, string, ReactNode][]; grey?: boolean }) {
+  return (
+    <section className={grey ? 'bg-grey-50' : undefined}>
+      <div className="mx-auto max-w-[1200px] px-6 py-24 md:py-32">
+        <h2 data-reveal className="max-w-2xl text-[30px] font-bold leading-[1.25] tracking-[-0.03em] md:text-[42px]">{title}</h2>
+        {lead && <p data-reveal style={{ '--i': 1 } as CSSProperties} className="mt-5 max-w-xl text-[17px] leading-[1.75] text-body">{lead}</p>}
+        <dl className={`mt-14 grid gap-x-16 gap-y-12 md:mt-16 md:grid-cols-2 ${items.length > 4 ? 'lg:grid-cols-3' : ''}`}>
+          {items.map(([i, t, d], n) => (
+            <div key={t} data-reveal style={{ '--i': n % 3 } as CSSProperties} className="border-t border-grey-200 pt-7">
+              <span className="grid size-11 place-items-center rounded-xl bg-primary-weak text-primary"><Icon name={i} className="size-[22px]" /></span>
+              <dt className="mt-5 text-[19px] font-bold tracking-[-0.02em]">{t}</dt>
+              <dd className="mt-2.5 text-[16px] leading-[1.75] text-body">{d}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </section>
   )
 }
 
-/** Rows of term + explanation; the page's main body when a list of facts is the content. */
-export function FactList({ items }: { items: [IconName, string, string][] }) {
+/** Three ordered beats with the rule that fills as each arrives. */
+export function Steps({ title, items }: { title: ReactNode; items: string[][] }) {
   return (
-    <dl className="divide-y divide-grey-200 border-y border-grey-200">
-      {items.map(([i, t, d], n) => (
-        <div key={t} data-reveal style={{ '--i': n } as CSSProperties} className="grid grid-cols-[40px_1fr] gap-x-5 py-8">
-          <Icon name={i} className="mt-0.5 size-7 text-primary" />
-          <dt className="text-[20px] font-bold">{t}</dt>
-          <dd className="col-start-2 mt-2 text-[16px] leading-[1.75] text-body">{d}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
-
-/** Section with a sticky heading on the left and its content on the right. */
-export function Split({ title, children, grey = false }: { title: ReactNode; children: ReactNode; grey?: boolean }) {
-  return (
-    <section className={grey ? 'bg-grey-50' : undefined}>
-      <div className="mx-auto grid max-w-[1200px] gap-12 px-6 py-24 md:grid-cols-[5fr_7fr] md:gap-16 md:py-32">
-        <div><h2 data-reveal className="text-[30px] font-bold leading-[1.25] md:sticky md:top-28 md:text-[40px]">{title}</h2></div>
-        <div>{children}</div>
-      </div>
+    <section className="mx-auto max-w-[1200px] px-6 py-24 md:py-32">
+      <h2 data-reveal className="text-[30px] font-bold leading-[1.25] tracking-[-0.03em] md:text-[42px]">{title}</h2>
+      <ol className="mt-14 grid gap-10 md:mt-16 md:grid-cols-3 md:gap-12">
+        {items.map(([t, d], i) => (
+          <li key={t} data-reveal style={{ '--i': i } as CSSProperties} className="relative border-t-2 border-grey-200 pt-6">
+            <span className="step-rule -top-0.5" />
+            <h3 className="text-[21px] font-bold tracking-[-0.02em]">{t}</h3>
+            <p className="mt-3 text-[16px] leading-[1.75] text-body">{d}</p>
+          </li>
+        ))}
+      </ol>
     </section>
   )
 }
@@ -240,10 +256,12 @@ export function SoonList() {
 
 export function CtaBand({ onStart, signedIn, title = '지금 워크스페이스를 만들어 보세요' }: { onStart: () => void; signedIn: boolean; title?: string }) {
   return (
-    <section data-reveal className="mx-auto max-w-[1200px] px-6 py-24 text-center md:py-32">
-      <h2 className="text-[32px] font-bold leading-tight text-balance md:text-[44px]">{title}</h2>
-      <p className="mt-4 text-[17px] text-body">팀원은 메일로 초대하면 돼요.</p>
-      <button className={`${btn('primary', 'lg')} mt-10`} onClick={onStart}>{signedIn ? '콘솔로 가기' : '무료로 시작하기'}</button>
+    <section className="mx-auto max-w-[1200px] px-5 pb-24 md:px-6 md:pb-32">
+      <div data-reveal className="cta-panel relative overflow-hidden rounded-[32px] px-6 py-16 text-center md:py-20">
+        <h2 className="relative mx-auto max-w-2xl text-[30px] font-bold leading-tight tracking-[-0.03em] text-white text-balance md:text-[42px]">{title}</h2>
+        <p className="relative mt-4 text-[17px] text-white/85">팀원은 메일로 초대하면 돼요.</p>
+        <button className="relative mt-10 inline-flex h-14 items-center rounded-2xl bg-white px-7 text-[17px] font-semibold text-primary-text transition-[background-color,transform] duration-150 hover:bg-primary-weak active:scale-[0.98]" onClick={onStart}>{signedIn ? '콘솔로 가기' : '무료로 시작하기'}</button>
+      </div>
     </section>
   )
 }
