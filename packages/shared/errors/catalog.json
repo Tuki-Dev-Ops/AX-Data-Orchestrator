@@ -299,6 +299,12 @@
   "recovery_action": "RAISE_QUOTA",
   "ko": "사용 할당량을 모두 사용했습니다."
  },
+ "RATE.TEST_LIMITED": {
+  "status": 429,
+  "retryable": true,
+  "recovery_action": "WAIT_RETRY_AFTER",
+  "ko": "연결 확인을 너무 자주 했어요. 1분쯤 뒤에 다시 시도하세요."
+ },
  "RES.CPU_THROTTLED": {
   "status": 503,
   "retryable": true,

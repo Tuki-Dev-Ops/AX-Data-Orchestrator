@@ -350,3 +350,17 @@ def test_app_role_cannot_touch_key_material_or_state_directly(ws):
             with tenant_session(tid) as s:
                 s.execute(text(sql))
     assert [x["state"] for x in client.get("/api/v1/connections", headers=h(owner, tid)).json()] == ["CONFIGURED"]
+
+
+def test_tests_are_rate_limited_per_workspace(ws, user, monkeypatch):
+    from udcp import connections
+    monkeypatch.setattr(connections, "TEST_LIMIT", 2)
+    owner, tid, base = ws
+    cid = custom(owner, tid, base)["id"]
+    assert run_test(owner, tid, cid)["result"] == "CONNECTED"
+    assert run_test(owner, tid, cid)["result"] == "CONNECTED"
+    r = client.post(f"/api/v1/connections/{cid}/test", headers=h(owner, tid))
+    assert r.status_code == 429 and r.json()["error_code"] == "RATE.TEST_LIMITED"
+    other = user()  # another workspace keeps its own budget
+    tid2 = workspace(other)
+    assert run_test(other, tid2, custom(other, tid2, base)["id"])["result"] == "CONNECTED"

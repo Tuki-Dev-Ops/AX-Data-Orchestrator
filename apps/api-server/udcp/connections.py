@@ -7,8 +7,10 @@ State changes go through state_machine.transition() (hard rule 4).
 import base64
 import json
 import socket
+import threading
 import time
 import uuid
+from collections import defaultdict, deque
 from datetime import datetime, timezone
 from typing import Literal
 from urllib.parse import urlsplit
@@ -249,6 +251,23 @@ def delete(cid: uuid.UUID, request: Request, ctx: TenantCtx = Depends(tenant)):
 
 # ---- connection test -------------------------------------------------------------------------------------------
 
+# Each test makes an outbound call chosen by the tenant, so tests are capped per workspace (abuse, port-scan oracle).
+# shortcut: per-process window; with N API workers the effective cap is N x TEST_LIMIT. Move to Valkey on scale-out.
+TEST_LIMIT, TEST_WINDOW = 10, 60.0
+_tests: dict[str, deque] = defaultdict(deque)
+_tests_lock = threading.Lock()
+
+
+def _take_test_slot(tenant_id) -> None:
+    now = time.monotonic()
+    with _tests_lock:
+        q = _tests[str(tenant_id)]
+        while q and now - q[0] > TEST_WINDOW:
+            q.popleft()
+        if len(q) >= TEST_LIMIT:
+            raise UdcpError("RATE.TEST_LIMITED", f"{TEST_LIMIT} tests per {TEST_WINDOW:.0f}s per workspace")
+        q.append(now)
+
 def _request(conn, secret: dict | None) -> tuple[str, dict[str, str]]:
     p = PRESETS[conn["preset"]]
     cfg = conn["config"]
@@ -305,6 +324,7 @@ def classify(preset: dict, status: int | None, body: bytes, exc: Exception | Non
 @router.post("/connections/{cid}/test")
 def test(cid: uuid.UUID, request: Request, ctx: TenantCtx = Depends(tenant)):
     require_role(ctx, EDITORS)
+    _take_test_slot(ctx.tenant_id)
     with tenant_session(ctx.tenant_id) as s:
         conn = s.execute(text("select * from platform.connections where id = :id for share"), {"id": cid}) \
             .mappings().one_or_none()
