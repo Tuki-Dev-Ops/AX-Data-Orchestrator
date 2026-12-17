@@ -1,4 +1,5 @@
-"""Provider presets: HTTP APIs checked with one authenticated GET (2a), and kind="postgres"/"mysql" checked by logging in, kind="s3" by one signed list request (2b).
+"""Provider presets: HTTP APIs checked with one authenticated GET (2a), and kind="postgres"/"mysql" checked by logging in, kind="s3" by one signed list request, kind="redis" by AUTH+PING,
+kind="clickhouse" by SELECT 1 over HTTPS (2b).
 
 Presets hold no credentials. Endpoints and test paths follow each provider's public API docs (docs_url).
 Header names that carry credentials are fixed here, never taken from user config (S7).
@@ -55,6 +56,22 @@ def _s3(name: str, docs: str, endpoint: str | None = None, region: str = "us-eas
 
 
 PRESETS |= {
+    # Redis protocol (RESP): AUTH + PING over our own pinned socket
+    "redis": _db("redis", "Redis", "https://redis.io/docs/latest/operate/oss_and_stack/management/security/acl/", 6379,
+                 host="redis.example.com", user="default"),
+    "upstash_redis": _db("redis", "Upstash Redis", "https://upstash.com/docs/redis/howto/connectwithupstashredis", 6379,
+                         host="xxx-12345.upstash.io", user="default",
+                         note="Upstash 콘솔의 Endpoint와 Password를 쓰세요. TLS가 기본으로 켜져 있어요."),
+    "valkey": _db("redis", "Valkey", "https://valkey.io/topics/acl/", 6379, host="valkey.example.com", user="default"),
+    "aiven_valkey": _db("redis", "Aiven for Valkey", "https://aiven.io/docs/products/valkey/howto/connect-python", 0,
+                        host="valkey-xxx.aivencloud.com", user="default",
+                        note="포트는 서비스마다 달라요. 인증서 확인이 실패하면 Aiven 콘솔의 CA 인증서를 넣어 주세요."),
+    # ClickHouse HTTP interface: SELECT 1 through the shared egress client
+    "clickhouse": _db("clickhouse", "ClickHouse", "https://clickhouse.com/docs/interfaces/http", 8443,
+                      host="clickhouse.example.com", user="default"),
+    "clickhouse_cloud": _db("clickhouse", "ClickHouse Cloud", "https://clickhouse.com/docs/cloud/connect-to-clickhouse", 8443,
+                            host="xxxx.ap-northeast-1.aws.clickhouse.cloud", user="default",
+                            note="콘솔의 Connect에서 HTTPS 정보를 쓰세요. 무료 체험 서비스도 같은 방식으로 연결돼요."),
     # PostgreSQL wire
     "postgresql": _db("postgres", "PostgreSQL", "https://www.postgresql.org/docs/current/libpq-connect.html", 5432,
                       host="db.example.com"),

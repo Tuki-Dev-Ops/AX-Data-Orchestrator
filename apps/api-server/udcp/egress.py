@@ -9,8 +9,9 @@ import ipaddress
 import logging
 import os
 import socket
+import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx
@@ -36,6 +37,7 @@ class Blocked(Exception):
 class Reply:
     status: int
     body: bytes
+    headers: dict[str, str] = field(default_factory=dict)  # lower-case names
 
 
 def allowlist() -> set[str]:
@@ -81,20 +83,49 @@ def get(url: str, headers: dict[str, str]) -> Reply:
     u = urlsplit(url)
     netloc = (f"[{ip}]" if ":" in ip else ip) + f":{port}"
     pinned = urlunsplit((scheme, netloc, u.path or "/", u.query, ""))
-    with httpx.Client(follow_redirects=False, timeout=TIMEOUT, trust_env=False) as c:
-        clean = {k: v for k, v in headers.items() if k.lower() != "host"}
-        req = c.build_request("GET", pinned, headers={**clean, "Host": u.netloc.rsplit("@", 1)[-1]},
-                              extensions={"sni_hostname": host})
-        start = time.monotonic()
-        r = c.send(req, stream=True)
-        try:
-            body = b""
-            for chunk in r.iter_bytes():
-                if time.monotonic() - start > DEADLINE:
+    # httpx timeouts are per operation, so a server trickling its TLS handshake or headers could hold a worker far
+    # past DEADLINE. The trace hook hands us the live socket; a timer cuts it when the whole exchange runs over.
+    socks: list[socket.socket] = []
+
+    def trace(event: str, info: dict) -> None:
+        if event in ("connection.connect_tcp.complete", "connection.start_tls.complete") and info.get("return_value"):
+            if (s := info["return_value"].get_extra_info("socket")) is not None:
+                socks.append(s)
+
+    def cut() -> None:
+        for s in socks:
+            try:
+                s.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    start = time.monotonic()
+    timer = threading.Timer(DEADLINE, cut)
+    timer.start()
+    try:
+        with httpx.Client(follow_redirects=False, timeout=TIMEOUT, trust_env=False) as c:
+            clean = {k: v for k, v in headers.items() if k.lower() not in ("host", "accept-encoding")}
+            # identity: a few KB of gzip must not inflate past MAX_BODY before the cap can look at it
+            req = c.build_request("GET", pinned, headers={**clean, "Host": u.netloc.rsplit("@", 1)[-1],
+                                                          "Accept-Encoding": "identity"},
+                                  extensions={"sni_hostname": host, "trace": trace})
+            r = c.send(req, stream=True)
+            try:
+                body = b""
+                for chunk in r.iter_raw():
+                    if time.monotonic() - start > DEADLINE:
+                        raise httpx.ReadTimeout("overall deadline exceeded")
+                    body += chunk
+                    if len(body) >= MAX_BODY:
+                        break
+                if time.monotonic() - start > DEADLINE:  # the cut ends a close-delimited body as a clean EOF
                     raise httpx.ReadTimeout("overall deadline exceeded")
-                body += chunk
-                if len(body) >= MAX_BODY:
-                    break
-            return Reply(r.status_code, body[:MAX_BODY])
-        finally:
-            r.close()
+                return Reply(r.status_code, body[:MAX_BODY], {k.lower(): v for k, v in r.headers.items()})
+            finally:
+                r.close()
+    except httpx.TransportError:
+        if time.monotonic() - start >= DEADLINE:  # the timer cut the socket: report it as the timeout it is
+            raise httpx.ReadTimeout("overall deadline exceeded") from None
+        raise
+    finally:
+        timer.cancel()

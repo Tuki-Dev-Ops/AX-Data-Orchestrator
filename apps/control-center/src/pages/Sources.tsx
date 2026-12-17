@@ -50,7 +50,7 @@ export function Sources({ tenant, role }: { tenant: string; role: Role }) {
       {list && list.length === 0 ? (
         <Card className="py-16 text-center">
           <p className="text-[19px] font-bold">아직 연결한 데이터가 없어요</p>
-          <p className="mt-2 text-[15px] text-sub">API, PostgreSQL·MySQL, S3 호환 저장소를 연결하면 한곳에 모아 원하는 표로 가공할 수 있어요.</p>
+          <p className="mt-2 text-[15px] text-sub">API, PostgreSQL·MySQL·Redis·ClickHouse, S3 호환 저장소를 연결하면 한곳에 모아 원하는 표로 가공할 수 있어요.</p>
           {canEdit && <button className={`${btn('primary', 'lg')} mt-8`} onClick={() => setAdding(true)}>첫 데이터 연결하기</button>}
         </Card>
       ) : (
@@ -171,7 +171,7 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
       const config = preset.kind === 's3'
         ? { bucket: s3.bucket, region: s3.region, ...(s3.endpoint ? { endpoint: s3.endpoint } : {}) }
         : preset.kind !== 'http'
-        ? { host: db.host, port: Number(db.port), database: db.database, sslmode: db.sslmode, ...(db.ca_pem.trim() ? { ca_pem: db.ca_pem } : {}) }
+        ? { host: db.host, port: Number(db.port), sslmode: db.sslmode, ...(preset.kind !== 'redis' && db.database ? { database: db.database } : {}), ...(db.ca_pem.trim() ? { ca_pem: db.ca_pem } : {}) }
         : preset.custom
           ? { endpoint: cfg.endpoint, test_path: cfg.test_path, ...(auth === 'api_key' ? { header_name: cfg.header_name } : {}) }
           : {}
@@ -243,7 +243,7 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
               </Field>
             </>
           )}
-          {(preset.kind === 'postgres' || preset.kind === 'mysql') && (
+          {['postgres', 'mysql', 'redis', 'clickhouse'].includes(preset.kind) && (
             <>
               <div className="grid grid-cols-[1fr_7rem] gap-3">
                 <Field label="호스트" hint="데이터베이스 서버 주소예요.">
@@ -254,17 +254,20 @@ function AddDialog({ open, presets, tenant, onClose, onDone }:
                   <input className={input} inputMode="numeric" value={db.port} onChange={(e) => setDb({ ...db, port: e.target.value })} required pattern="^[0-9]{1,5}$" />
                 </Field>
               </div>
-              <Field label="데이터베이스 이름">
-                <input className={input} value={db.database} spellCheck={false} onChange={(e) => setDb({ ...db, database: e.target.value })} required maxLength={63} />
-              </Field>
-              <Field label="보안 연결" hint="읽기 전용으로 로그인만 확인하고, 데이터는 바꾸지 않아요.">
+              {preset.kind !== 'redis' && (
+                <Field label={preset.kind === 'clickhouse' ? '데이터베이스 이름 (선택)' : '데이터베이스 이름'} hint={preset.kind === 'clickhouse' ? '비워 두면 default 데이터베이스로 확인해요.' : undefined}>
+                  <input className={input} value={db.database} spellCheck={false} placeholder={preset.kind === 'clickhouse' ? 'default' : undefined}
+                    onChange={(e) => setDb({ ...db, database: e.target.value })} required={preset.kind !== 'clickhouse'} maxLength={63} />
+                </Field>
+              )}
+              <Field label="보안 연결" hint={preset.kind === 'redis' ? '로그인과 PING만 보내고, 데이터는 읽거나 바꾸지 않아요.' : preset.kind === 'clickhouse' ? 'SELECT 1만 보내고, 데이터는 읽거나 바꾸지 않아요.' : '읽기 전용으로 로그인만 확인하고, 데이터는 바꾸지 않아요.'}>
                 <select className={`${select} h-14 rounded-2xl text-[17px]`} value={db.sslmode} onChange={(e) => setDb({ ...db, sslmode: e.target.value })}>
                   <option value="verify-full">인증서까지 확인 (권장)</option>
                   {preset.kind === 'postgres' && <option value="require">암호화만</option>}
                   <option value="disable">암호화 안 함 (허용된 내부 주소만)</option>
                 </select>
               </Field>
-              {db.sslmode !== 'disable' && (
+              {db.sslmode !== 'disable' && preset.kind !== 'clickhouse' && (
                 <details className="rounded-2xl bg-grey-50 px-4 py-3">
                   <summary className="cursor-pointer text-[15px] font-semibold text-body">자체 CA 인증서 (선택)</summary>
                   <p className="mt-2 text-[13px] leading-relaxed text-sub">서비스가 자체 CA를 쓰면 콘솔에서 받은 CA 인증서(PEM)를 붙여 넣으세요. 공개 정보라 키처럼 숨기지 않아요.</p>

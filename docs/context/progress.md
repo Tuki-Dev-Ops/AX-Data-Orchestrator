@@ -491,3 +491,30 @@
   - 보안 페이지에 보관소와 활동 기록 예시를 추가하고, 연결 서비스 페이지에 카테고리 바로가기를 넣었다.
   - 홈은 사용자 요청대로 그대로 두었다.
 - 검증: tsc와 vite build 통과. 로그인 화면은 1440px과 390px, AI Agent 페이지는 1440px 전체를 캡처해 확인했다.
+
+## (9-7) 2026-12-17 2b-6 Redis(Valkey) · ClickHouse 연결
+- Redis 계열(kind=redis): Redis, Upstash Redis, Valkey, Aiven for Valkey.
+  - 프로브는 RESP를 직접 구현했다(dbprobe.probe_redis). egress.pin으로 고정한 IP에 우리 소켓으로 접속한다. TLS는 호스트 이름을 검증하고, 자체 CA(ca_pem)를 쓸 수 있다.
+  - 보내는 명령은 `AUTH user pass`와 `PING` 두 개뿐이다. 응답이 정확히 `+OK`와 `+PONG`일 때만 CONNECTED로 본다.
+  - 10초 전체 데드라인(타이머가 dup한 소켓을 끊는다), 응답 한 줄 4096바이트 상한을 둔다. 평문 서버에 TLS로 접속하면 TLS_FAILED로 분류한다.
+  - Redis Cloud 무료 플랜은 TLS가 없어 평문 금지 규칙(허용 목록 밖)에 걸리므로 프리셋에서 뺐다.
+- ClickHouse 계열(kind=clickhouse): ClickHouse, ClickHouse Cloud.
+  - HTTP 인터페이스로 `SELECT 1`을 보낸다. 자격증명은 헤더(X-ClickHouse-User/Key)에 넣고 URL에는 넣지 않는다. 공용 egress.get을 쓴다.
+  - 본문이 정확히 `1`일 때만 CONNECTED로 본다. Code 516/192/194 → AUTH_FAILED, 497 → PERMISSION_DENIED, 81 → VAL.INVALID_CONFIG.
+- MongoDB는 보류했다. pymongo는 고정 IP 접속과 SNI 분리를 지원하지 않아 DNS 재바인딩 방어(egress 규칙)를 지킬 수 없다. 자체 OP_MSG와 SCRAM 구현으로 별도 단계에서 진행한다.
+- 픽스처: clickhouse/clickhouse-server:25.8(공식 이미지, fixtures 프로필, tmpfs). Redis는 core의 Valkey를 쓴다.
+- 보안 리뷰(ecc:security-reviewer, Critical/High 없음) 반영:
+  - M1 공용 egress.get: httpx 타임아웃은 동작별이라 느린 TLS·헤더로 데드라인을 넘길 수 있었다. trace 훅으로 소켓을 잡아 15초 타이머가 끊는다. 끊긴 뒤의 EOF도 타임아웃으로 본다.
+  - M2 `Accept-Encoding: identity`와 iter_raw로 압축 폭탄이 64KB 상한 전에 풀리지 않게 했다.
+  - M3 비밀번호 없는 Redis(`without any password configured`)는 CONNECTED가 아니라 VAL.INVALID_CONFIG다. 키를 검증한 것이 아니기 때문이다.
+  - L1·L3 Redis 데드라인을 DNS 전에 시작하고, 접속 직후부터 try로 감싸 fd 누수를 막았다.
+  - L4 헤더에 실을 수 없는 ClickHouse 자격증명(제어문자·비ASCII) → VAL.INVALID_CONFIG.
+  - L5 CONNECTED는 `X-ClickHouse-*` 응답 헤더가 있을 때만(아무 HTTP 서버나 `1`을 돌려줄 수 있다).
+  - 남은 Low: L6 포트 스캔 오라클(테스트 제한 10회/분으로 완화), L7 Redis 6 미만 AUTH username.
+- 검증: make test **171 PASS**, 0 SKIPPED.
+  - egress: 느린 헤더 → 데드라인 안에 타임아웃, gzip 응답은 풀지 않고 원본 바이트만 받는다.
+  - 실제 Valkey: CONNECTED, 잘못된 비밀번호 → AUTH_FAILED, 평문 서버에 TLS → TLS_FAILED.
+  - TLS 가짜 서버(자체 서명, IP SAN): ca_pem이 있으면 CONNECTED, 없으면 TLS_FAILED.
+  - 오작동 서버: 응답 없음 → TIMEOUT, 끝없는 줄 → 상한, HTTP 응답 → UNEXPECTED.
+  - 실제 ClickHouse: CONNECTED, AUTH_FAILED, 없는 DB → VAL.INVALID_CONFIG.
+- 미검증: Upstash, Aiven, ClickHouse Cloud 실제 호출(계정 없음). 콘솔 폼의 브라우저 E2E.

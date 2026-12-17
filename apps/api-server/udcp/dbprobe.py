@@ -1,4 +1,5 @@
-"""PostgreSQL and MySQL connection tests: log in and disconnect, no queries of ours (PyMySQL sends SET NAMES).
+"""Database connection tests: PostgreSQL and MySQL log in and disconnect (no queries of ours; PyMySQL sends SET
+NAMES), Redis sends AUTH and PING, ClickHouse runs SELECT 1 over its HTTP interface.
 
 The host goes through the same egress guard as HTTP (egress.pin): resolved once, connected by IP (hostaddr) while
 TLS still verifies and sends SNI for the name, private addresses and unencrypted traffic only when allowlisted.
@@ -9,6 +10,8 @@ import socket
 import ssl
 import tempfile
 import threading
+import time
+from urllib.parse import urlencode
 
 import psycopg
 import pymysql
@@ -183,3 +186,146 @@ def classify(exc: Exception | None) -> tuple[str, str | None]:
         if needle in msg:
             return state, code
     return "CONNECTION_FAILED", "DB.CONNECTION_FAILED"
+
+
+# ---- Redis / Valkey (RESP) -------------------------------------------------------------------------------------
+# Hand-written: two commands need no driver, and our own socket is what lets us connect to the pinned IP.
+TLS_ONLY_SSLMODES = MYSQL_SSLMODES  # no "encrypt but don't verify" outside PostgreSQL
+REDIS_DEADLINE = 10.0
+REDIS_MAX_REPLY = 4096
+
+
+class RedisReply(Exception):
+    """Server answered with something other than success. args[0] is the raw line: classify it, never show it."""
+
+
+def _resp(*args: str) -> bytes:
+    out = [b"*%d\r\n" % len(args)]
+    for a in args:
+        b = a.encode()
+        out.append(b"$%d\r\n%s\r\n" % (len(b), b))
+    return b"".join(out)
+
+
+def _reply_line(sock, deadline: float) -> bytes:
+    buf = bytearray()
+    while not buf.endswith(b"\r\n"):
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise TimeoutError
+        sock.settimeout(left)
+        chunk = sock.recv(1)  # one reply per command; byte reads keep the next reply unread
+        if not chunk:
+            raise ConnectionResetError
+        buf += chunk
+        if len(buf) > REDIS_MAX_REPLY:
+            raise RedisReply(b"-oversized reply")
+    return bytes(buf[:-2])
+
+
+def probe_redis(cfg: dict, secret: dict) -> None:
+    deadline = time.monotonic() + REDIS_DEADLINE  # from before DNS, so the whole test is bounded
+    ip = egress.pin(cfg["host"], cfg["port"], plain=cfg["sslmode"] == "disable")
+    raw = socket.create_connection((ip, cfg["port"]), timeout=max(0.1, min(5.0, deadline - time.monotonic())))
+    sock, killer, timer = raw, None, None
+    try:
+        killer = raw.dup()  # the TLS socket takes over raw's fd; the timer needs its own handle to cut a slow handshake
+        timer = threading.Timer(max(0.0, deadline - time.monotonic()), lambda: _shutdown(killer))
+        timer.start()
+        if cfg["sslmode"] != "disable":
+            try:
+                sock = ssl.create_default_context(cadata=cfg.get("ca_pem")).wrap_socket(raw, server_hostname=cfg["host"])
+            except ssl.SSLError:
+                raise
+            except OSError as e:  # a plaintext server drops the ClientHello: that is a TLS failure, not a reset
+                raise ssl.SSLError("handshake failed") from e
+        sock.sendall(_resp("AUTH", secret.get("username") or "default", secret["password"]))
+        line = _reply_line(sock, deadline)
+        if line != b"+OK":  # a server without auth answers an error here: the credentials were not checked (rule 1)
+            raise RedisReply(line)
+        sock.sendall(_resp("PING"))
+        line = _reply_line(sock, deadline)
+        if line != b"+PONG":
+            raise RedisReply(line)
+    except (OSError, ssl.SSLError):
+        if time.monotonic() >= deadline:  # the deadline timer cut the socket: report it as the timeout it is
+            raise TimeoutError from None
+        raise
+    finally:
+        if timer:
+            timer.cancel()
+        sock.close()
+        if killer:
+            killer.close()
+
+
+def _shutdown(s: socket.socket) -> None:
+    try:
+        s.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass
+
+
+def _network(exc: Exception) -> tuple[str, str] | None:
+    if isinstance(exc, egress.Blocked):
+        return "CONNECTION_FAILED", "NET.EGRESS_BLOCKED"
+    if isinstance(exc, socket.gaierror):
+        return "CONNECTION_FAILED", "NET.DNS_FAILED"
+    if isinstance(exc, ssl.SSLError):
+        return "CONNECTION_FAILED", "NET.TLS_FAILED"
+    if isinstance(exc, (TimeoutError, socket.timeout)):
+        return "TIMEOUT", "TIMEOUT.CONNECT"
+    if isinstance(exc, ConnectionRefusedError):
+        return "CONNECTION_FAILED", "NET.CONNECT_REFUSED"
+    return None
+
+
+def classify_redis(exc: Exception | None) -> tuple[str, str | None]:
+    if exc is None:
+        return "CONNECTED", None
+    if isinstance(exc, RedisReply):
+        line = exc.args[0]
+        if line.startswith((b"-WRONGPASS", b"-NOAUTH")) or b"invalid password" in line or b"invalid username" in line:
+            return "AUTH_FAILED", "AUTH.INVALID_CREDENTIALS"
+        if line.startswith(b"-NOPERM"):
+            return "PERMISSION_DENIED", "PERM.DENIED"
+        if b"without any password configured" in line:  # server has no auth: nothing to verify the key against
+            return "CONNECTION_FAILED", "VAL.INVALID_CONFIG"
+        return "CONNECTION_FAILED", "NET.UNEXPECTED_RESPONSE"  # not a Redis we can talk to (or not Redis at all)
+    if net := _network(exc):
+        return net
+    if isinstance(exc, OSError):
+        return "CONNECTION_FAILED", "NET.RESET"
+    return "CONNECTION_FAILED", "DB.CONNECTION_FAILED"
+
+
+# ---- ClickHouse (HTTP interface) -------------------------------------------------------------------------------
+# Credentials go in headers, not the URL. SELECT 1 reads nothing; the answer must be exactly 1 to count (rule 1).
+CLICKHOUSE_CODES = {516: ("AUTH_FAILED", "AUTH.INVALID_CREDENTIALS"), 192: ("AUTH_FAILED", "AUTH.INVALID_CREDENTIALS"),
+                    194: ("AUTH_FAILED", "AUTH.INVALID_CREDENTIALS"), 497: ("PERMISSION_DENIED", "PERM.DENIED"),
+                    81: ("CONNECTION_FAILED", "VAL.INVALID_CONFIG")}
+
+
+class BadCredential(ValueError):
+    """Credential cannot travel in an HTTP header (control or non-ASCII characters)."""
+
+
+def probe_clickhouse(cfg: dict, secret: dict) -> egress.Reply:
+    if not all(v.isascii() and v.isprintable() and v == v.strip() for v in (secret["username"], secret["password"])):
+        raise BadCredential
+    scheme = "http" if cfg["sslmode"] == "disable" else "https"
+    query = urlencode({"query": "SELECT 1", "database": cfg["database"]})
+    return egress.get(f"{scheme}://{cfg['host']}:{cfg['port']}/?{query}",
+                      {"X-ClickHouse-User": secret["username"], "X-ClickHouse-Key": secret["password"]})
+
+
+def classify_clickhouse(status: int, body: bytes, headers: dict[str, str] | None = None) -> tuple[str, str | None]:
+    clickhouse = any(k.startswith("x-clickhouse-") for k in headers or {})  # any HTTP server can answer "1"
+    if status == 200 and body.strip() == b"1" and clickhouse:
+        return "CONNECTED", None
+    if m := re.search(rb"Code: (\d+)", body[:2048]):
+        if hit := CLICKHOUSE_CODES.get(int(m.group(1))):
+            return hit
+    if status in (401, 403):
+        return "AUTH_FAILED", "AUTH.INVALID_CREDENTIALS"
+    return "CONNECTION_FAILED", "NET.UNEXPECTED_RESPONSE"

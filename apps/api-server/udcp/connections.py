@@ -42,6 +42,7 @@ FORBIDDEN = {"host", "content-length", "transfer-encoding", "connection", "te", 
              "keep-alive", "proxy-connection"}
 # Changing any of these sends the stored secret somewhere else, so the secret must be entered again (S1).
 SECRET_BOUND = ("endpoint", "header_name", "host", "port", "sslmode", "ca_pem")
+DB_PORTS = {"postgres": 5432, "mysql": 3306, "redis": 6379, "clickhouse": 8443}
 
 
 class Config(BaseModel):
@@ -110,19 +111,25 @@ def _config(preset: dict, auth_type: str, c: Config) -> dict:
                 raise UdcpError("VAL.INVALID_INPUT", "endpoint must be an http(s) URL without credentials or query")
             out["endpoint"] = endpoint.rstrip("/")
         return out
-    if preset.get("kind") in ("postgres", "mysql"):
-        mysql = preset["kind"] == "mysql"
-        if not c.host or not c.database:
+    kind = preset.get("kind")
+    if kind in DB_PORTS:
+        mysql = kind == "mysql"
+        if not c.host or (kind in ("postgres", "mysql") and not c.database):
             raise UdcpError("VAL.INVALID_INPUT", "host and database are required")
-        if c.endpoint or c.test_path or c.header_name or c.headers or c.bucket or c.region:
+        if c.endpoint or c.test_path or c.header_name or c.headers or c.bucket or c.region or (kind == "redis" and c.database):
             raise UdcpError("VAL.INVALID_INPUT", "database connections take host, port, database and sslmode only")
         sslmode = c.sslmode or d.get("sslmode") or "verify-full"
-        if mysql and sslmode not in dbprobe.MYSQL_SSLMODES:
-            raise UdcpError("VAL.INVALID_INPUT", "MySQL supports sslmode verify-full or disable")
+        if kind != "postgres" and sslmode not in dbprobe.TLS_ONLY_SSLMODES:
+            raise UdcpError("VAL.INVALID_INPUT", "MySQL supports sslmode verify-full or disable" if mysql
+                            else "this service supports sslmode verify-full or disable")
         if d.get("port") == 0 and not c.port:  # services such as Aiven give every database its own port
             raise UdcpError("VAL.INVALID_INPUT", "port is required for this service")
-        port = c.port or d.get("port") or (3306 if mysql else 5432)
-        out = {"host": c.host.lower(), "port": port, "database": c.database, "sslmode": sslmode}
+        port = c.port or d.get("port") or DB_PORTS[kind]
+        out = {"host": c.host.lower(), "port": port, "sslmode": sslmode}
+        if kind != "redis":
+            out["database"] = c.database or "default"  # only ClickHouse can get here without one
+        if c.ca_pem and kind == "clickhouse":  # HTTPS through the shared egress client trusts the system roots only
+            raise UdcpError("VAL.INVALID_INPUT", "ClickHouse connections use the system CA list")
         if c.ca_pem:
             pem = c.ca_pem.strip()
             try:
@@ -385,22 +392,31 @@ def test(cid: uuid.UUID, request: Request, ctx: TenantCtx = Depends(tenant)):
     # The outbound call runs outside any DB transaction so a slow provider never holds a lock.
     preset = PRESETS[conn["preset"]]
     started, status, body, exc = time.monotonic(), None, b"", None
-    if preset.get("kind") in ("postgres", "mysql"):
-        mysql = preset["kind"] == "mysql"
+    kind = preset.get("kind")
+    if kind in ("postgres", "mysql", "redis"):
+        probe, verdict = {"postgres": (dbprobe.probe, dbprobe.classify), "mysql": (dbprobe.probe_mysql, dbprobe.classify_mysql),
+                          "redis": (dbprobe.probe_redis, dbprobe.classify_redis)}[kind]
         try:
-            (dbprobe.probe_mysql if mysql else dbprobe.probe)(conn["config"], secret)
+            probe(conn["config"], secret)
         except Exception as e:  # classified below; message never returned (may contain hostnames/IPs)
             exc = e
         del secret
-        state, code = (dbprobe.classify_mysql if mysql else dbprobe.classify)(exc)
-    elif preset.get("kind") == "s3":
+        state, code = verdict(exc)
+    elif kind in ("s3", "clickhouse"):
         try:
-            reply = s3probe.probe(conn["config"], secret)
+            reply = (s3probe.probe if kind == "s3" else dbprobe.probe_clickhouse)(conn["config"], secret)
             status, body = reply.status, reply.body
         except Exception as e:  # classified below; message never returned (may contain hostnames/IPs)
             exc = e
         del secret
-        state, code = classify(preset, None, b"", exc) if exc else s3probe.classify(status, body)
+        if isinstance(exc, dbprobe.BadCredential):
+            state, code = "CONNECTION_FAILED", "VAL.INVALID_CONFIG"
+        elif exc:
+            state, code = classify(preset, None, b"", exc)
+        elif kind == "s3":
+            state, code = s3probe.classify(status, body)
+        else:
+            state, code = dbprobe.classify_clickhouse(status, body, reply.headers)
     else:
         url, headers = _request(conn, secret)
         del secret
