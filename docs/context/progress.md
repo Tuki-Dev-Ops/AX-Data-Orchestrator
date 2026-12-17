@@ -370,3 +370,14 @@
   - reduced-motion을 존중한다.
 - 흐름도: 포트 원을 끝점에 두고 행을 노드 중심에 맞췄다. 선 마감 문제를 고쳤다.
 - 검증: tsc, oxlint 0 error, build OK. 브라우저(1854px)에서 육안 확인: 엇나간 선 없음, 핀 4개가 읽힘, 흐름도 정상.
+
+## (8-3) 2026-12-17 GitHub 첫 푸시 · CI 통과
+- 원격: github.com/Tuki-Dev-Ops/AX-Data-Orchestrator (public). `main`에 푸시했다(사용자 승인).
+  - 커밋 작성자는 Tuki-Dev-Ops의 noreply 주소다.
+  - `.env`와 `.local/`은 제외했다. `.env.example`은 키 이름만 담는다.
+- 깨끗한 DB에서 CI가 실패해 고쳤다.
+  - 0006: FK 검증이 FORCE RLS 아래에서 current_tenant()를 호출해 예외가 났다. 마이그레이션 트랜잭션 안에서 FK를 추가하는 동안만 FORCE를 해제하고 다시 켰다.
+  - 확인: 임시 DB(udcp_cifresh, 확인 후 삭제)에서 0001→0006 OK. FORCE=t 두 테이블 모두. 로컬 make test 104 PASS.
+- packages/types: 2a 연결 엔드포인트에 맞춰 OpenAPI 타입을 다시 생성했다(추가분만).
+- CI run 49944921696: api ✓ / web ✓.
+- 남은 일: Actions의 Node 20 지원 종료 경고 → checkout/setup-node/setup-uv 버전 업.
